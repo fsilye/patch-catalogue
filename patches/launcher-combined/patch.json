@@ -1,0 +1,48 @@
+{
+  "name": "Launcher Combined",
+  "description": "Changes the size of the app grid (columns, rows, icon and text size) and adds folder icons that show the apps inside. Ported to Sailfish OS 5.3 for Patch Catalogue.",
+  "category": "homescreen",
+  "infos": {
+    "maintainer": "Frank Paul Silye (port)"
+  },
+  "compatible": [
+    "5.3.0.15"
+  ],
+  "compatibleRange": ">=5.3 <5.4",
+  "targets": [
+    {
+      "file": "/usr/share/jolla-settings/pages/ApplicationsGrid.qml",
+      "sha256": "eb86bcd1547d069dee473704acd7bb863445872f6f293e21a83f1e9fc8d93f9d"
+    },
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/launcher/Launcher.qml",
+      "sha256": "0b2e63a3b22809fe45538b73ee8836d8002dd3df227c3e71f41376a68ed6bd77"
+    },
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/launcher/LauncherFolder.qml",
+      "sha256": "93ed61d25d988762418fb380fb017552d5787e041106093f393d4d0bd4e113d2"
+    },
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/launcher/LauncherGrid.qml",
+      "sha256": "bee6a363d9bc4c13bee2b8033c28173a1e672846de58a3ba00984646c273bd05"
+    },
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/launcher/LauncherView.qml",
+      "sha256": "c46525a01600b51f1a8c8aa361b096609c9e1073e397f9354abe000b3edd841e"
+    },
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/layers/LauncherLayer.qml",
+      "sha256": "d9f11e5b2e9e17f887a4cebef72d7bdfbab2a891ef8c2253362f332e849ab29c"
+    }
+  ],
+  "catalogue": {
+    "id": "launcher-combined",
+    "version": "1.8.0",
+    "licence": "WTFPL",
+    "authors": [
+      "Carmen Fdez. B. (carmenfdezb)",
+      "CODeRUS (first version)"
+    ],
+    "upstream": "https://github.com/carmenfdezb/patch_launcher_combined"
+  }
+}

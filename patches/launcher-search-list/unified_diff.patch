@@ -1,0 +1,326 @@
+--- a/usr/share/lipstick-jolla-home-qt5/launcher/LauncherView.qml
++++ b/usr/share/lipstick-jolla-home-qt5/launcher/LauncherView.qml
+@@ -64,7 +64,8 @@
+             ConfigurationValue {
+                 id: homeViewConfig
+                 key: "/desktop/sailfish/silica/home_view"
+-                defaultValue: ""
++                // Launcher Search List (Patch Catalogue)
++                defaultValue: "file:///usr/share/lipstick-jolla-home-qt5/launcher/SearchListHomeView.qml"
+             }
+ 
+             Connections {
+--- /dev/null
++++ b/usr/share/lipstick-jolla-home-qt5/launcher/SearchListHomeView.qml
+@@ -0,0 +1,311 @@
++// SPDX-FileCopyrightText: 2026 Frank Paul Silye
++// SPDX-License-Identifier: GPL-3.0-or-later
++//
++// Launcher Search List (Patch Catalogue): the app drawer as a sorted list
++// with a search field and a row of pinned apps.
++//
++// Sailfish OS 5.3 loads a "home view" named by the dconf key
++// /desktop/sailfish/silica/home_view in place of the app grid. This file is
++// that home view. If it does not load, Sailfish OS shows the normal grid, so
++// turning the Patch off is always safe.
++
++import QtQuick 2.6
++import Sailfish.Silica 1.0
++import Sailfish.Lipstick 1.0
++import Nemo.Configuration 1.0
++import org.nemomobile.lipstick 0.1
++import com.jolla.lipstick 0.1
++import "../main"
++
++FocusScope {
++    id: root
++
++    // What LauncherView asks of a home view
++    signal applicationLaunched
++    property Item openedChildFolder: null
++    readonly property real contentY: listView.contentY - listView.originY
++
++    function takeFocus() {
++        if (settings.focusSearch) {
++            searchBox.forceActiveFocus()
++        } else {
++            listView.forceActiveFocus()
++        }
++    }
++
++    function activateCurrent() {
++        if (listView.currentIndex >= 0 && listView.currentIndex < shown.length) {
++            launch(shown[listView.currentIndex])
++        }
++    }
++
++    // The app grid, for "All apps as grid". LauncherView owns it.
++    function showGrid() {
++        var page = parent ? parent.parent : null
++        if (page && typeof page.showApplicationGrid === "function") {
++            page.showApplicationGrid(true)
++        }
++    }
++
++    ConfigurationGroup {
++        id: settings
++        path: "/desktop/lipstick-jolla-home-qt5/searchList"
++
++        property bool clearAfterLaunch: true
++        property bool focusSearch: false
++        property bool showPinned: true
++        property int maxPinned: 5
++        property string pinned: "[]"   // JSON list of .desktop file paths
++    }
++
++    property var apps: []              // every app, sorted by name
++    property var shown: []             // the apps that match the search
++    property var pinnedApps: []        // pinned apps, in the user's order
++
++    function pinnedPaths() {
++        try {
++            var list = JSON.parse(settings.pinned)
++            return Array.isArray(list) ? list : []
++        } catch (e) {
++            return []
++        }
++    }
++
++    function isPinned(item) {
++        return pinnedPaths().indexOf(item.filePath) >= 0
++    }
++
++    function setPinned(item, pin) {
++        var list = pinnedPaths().filter(function (p) { return p !== item.filePath })
++        if (pin) {
++            if (list.length >= settings.maxPinned) {
++                list = list.slice(0, settings.maxPinned - 1)
++            }
++            list.push(item.filePath)
++        }
++        settings.pinned = JSON.stringify(list)
++    }
++
++    function refresh() {
++        var model = Lipstick.compositor.launcherModel
++        var list = []
++        if (model) {
++            for (var i = 0; i < model.itemCount; ++i) {
++                var item = model.get(i)
++                if (item && item.isValid !== false && item.title) {
++                    list.push(item)
++                }
++            }
++        }
++        list.sort(function (a, b) { return a.title.localeCompare(b.title) })
++        apps = list
++        filter()
++        refreshPinned()
++    }
++
++    function filter() {
++        var q = (searchFieldItem ? searchFieldItem.text : "").trim().toLowerCase()
++        shown = q === "" ? apps : apps.filter(function (a) {
++            return a.title.toLowerCase().indexOf(q) >= 0
++        })
++        listView.currentIndex = shown.length > 0 ? 0 : -1
++    }
++
++    function refreshPinned() {
++        var paths = pinnedPaths()
++        var list = []
++        for (var i = 0; i < paths.length && list.length < settings.maxPinned; ++i) {
++            for (var j = 0; j < apps.length; ++j) {
++                if (apps[j].filePath === paths[i]) {
++                    list.push(apps[j])
++                    break
++                }
++            }
++        }
++        pinnedApps = list
++    }
++
++    function launch(item) {
++        if (!item) {
++            return
++        }
++        if (item.isUpdating) {
++            // As the grid does: a store client may pick this up
++            item.launchApplication()
++        } else {
++            Desktop.instance.switcher.activateWindowFor(item)
++        }
++        if (Lipstick.compositor.multitaskingHome) {
++            Lipstick.compositor.launcherLayer.hide()
++        }
++        if (settings.clearAfterLaunch) {
++            searchBox.text = ""
++        }
++        root.applicationLaunched()
++    }
++
++    Component.onCompleted: refresh()
++
++    Connections {
++        target: Lipstick.compositor.launcherModel
++        ignoreUnknownSignals: true
++        onItemCountChanged: refreshTimer.restart()
++    }
++    Connections {
++        target: Lipstick.compositor
++        ignoreUnknownSignals: true
++        onLauncherModelChanged: refreshTimer.restart()
++    }
++    Connections {
++        target: settings
++        onPinnedChanged: refreshPinned()
++        onMaxPinnedChanged: refreshPinned()
++    }
++
++    // Installs and removals come in bursts: sort once at the end
++    Timer {
++        id: refreshTimer
++        interval: 200
++        onTriggered: root.refresh()
++    }
++
++    SilicaListView {
++        id: listView
++
++        anchors {
++            fill: parent
++            bottomMargin: pinnedRow.visible ? pinnedRow.height : 0
++        }
++        clip: true
++        focus: true
++        model: root.shown.length
++        currentIndex: -1
++        keyNavigationEnabled: true
++
++        header: Item {
++            width: listView.width
++            height: Lipstick.compositor.homeLayer.statusBar.height + searchField.height
++
++            SearchField {
++                id: searchField
++
++                y: Lipstick.compositor.homeLayer.statusBar.height
++                width: parent.width
++                placeholderText: "Search apps"
++                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
++                onTextChanged: root.filter()
++                EnterKey.iconSource: "image://theme/icon-m-enter-accept"
++                EnterKey.onClicked: root.activateCurrent()
++            }
++
++            // The field lives in the header; let the root reach it
++            Component.onCompleted: root.searchFieldItem = searchField
++        }
++
++        delegate: ListItem {
++            id: row
++
++            readonly property var app: root.shown[index]
++
++            contentHeight: Theme.itemSizeMedium
++            highlighted: down || (listView.activeFocus && ListView.isCurrentItem)
++            onClicked: root.launch(app)
++
++            menu: Component {
++                ContextMenu {
++                    MenuItem {
++                        text: row.app && root.isPinned(row.app) ? "Unpin" : "Pin to the bottom row"
++                        onClicked: root.setPinned(row.app, !root.isPinned(row.app))
++                    }
++                }
++            }
++
++            LauncherIcon {
++                id: icon
++                x: Theme.horizontalPageMargin
++                anchors.verticalCenter: parent.verticalCenter
++                size: Theme.iconSizeMedium
++                icon: row.app ? row.app.iconId : ""
++                pressed: row.highlighted
++            }
++
++            Label {
++                anchors {
++                    left: icon.right
++                    leftMargin: Theme.paddingLarge
++                    right: parent.right
++                    rightMargin: Theme.horizontalPageMargin
++                    verticalCenter: parent.verticalCenter
++                }
++                text: row.app ? Theme.highlightText(row.app.title, root.searchText, Theme.highlightColor) : ""
++                textFormat: Text.StyledText
++                truncationMode: TruncationMode.Fade
++                color: row.highlighted ? Theme.highlightColor : Theme.primaryColor
++            }
++        }
++
++        footer: BackgroundItem {
++            width: listView.width
++            height: Theme.itemSizeSmall
++            onClicked: root.showGrid()
++
++            Label {
++                anchors.centerIn: parent
++                text: "Show all apps as a grid"
++                color: parent.highlighted ? Theme.highlightColor : Theme.secondaryColor
++                font.pixelSize: Theme.fontSizeSmall
++            }
++        }
++
++        ViewPlaceholder {
++            enabled: root.shown.length === 0 && root.searchText !== ""
++            text: "No apps match"
++        }
++
++        VerticalScrollDecorator {}
++    }
++
++    // Set by the header; the list may recreate it
++    property Item searchFieldItem
++    readonly property string searchText: searchFieldItem ? searchFieldItem.text : ""
++    readonly property Item searchBox: searchFieldItem ? searchFieldItem : dummyField
++    TextField { id: dummyField; visible: false; text: "" }
++
++    Item {
++        id: pinnedRow
++
++        visible: settings.showPinned && root.pinnedApps.length > 0
++        anchors.bottom: parent.bottom
++        width: parent.width
++        height: Theme.itemSizeLarge
++
++        Rectangle {
++            anchors.fill: parent
++            color: Theme.rgba(Theme.highlightDimmerColor, Theme.opacityHigh)
++        }
++
++        Row {
++            anchors.centerIn: parent
++            spacing: Theme.paddingLarge
++
++            Repeater {
++                model: root.pinnedApps.length
++
++                MouseArea {
++                    id: pin
++                    readonly property var app: root.pinnedApps[index]
++                    width: Theme.iconSizeLauncher
++                    height: Theme.iconSizeLauncher
++                    onClicked: root.launch(app)
++
++                    LauncherIcon {
++                        anchors.centerIn: parent
++                        size: Theme.iconSizeLauncher
++                        icon: pin.app ? pin.app.iconId : ""
++                        pressed: pin.pressed && pin.containsMouse
++                    }
++                }
++            }
++        }
++    }
++}

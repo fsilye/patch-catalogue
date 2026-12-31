@@ -1,0 +1,39 @@
+{
+  "name": "Custom Lockscreen",
+  "description": "Change the lock screen clock, date, weather and emergency text: size, opacity, colour, font and position. Unchanged from upstream 0.2.0, tested on Sailfish OS 5.3.",
+  "category": "homescreen",
+  "infos": {
+    "maintainer": "staple"
+  },
+  "compatible": [
+    "5.3.0.15"
+  ],
+  "compatibleRange": ">=5.3 <5.4",
+  "targets": [
+    {
+      "file": "/usr/lib64/qt5/qml/Sailfish/Lipstick/ClockItem.qml",
+      "sha256": "2cd98930854dd5c89e107069da4de575604f0d2f7d4691bce4738eef20babbad"
+    },
+    {
+      "file": "/usr/lib64/qt5/qml/Sailfish/Weather/WeatherIndicator.qml",
+      "sha256": "4e638f39d3f052e6e2da45f252f14385c851b8de1ba9418cc3808c6bcd72cc44"
+    },
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/lockscreen/Clock.qml",
+      "sha256": "a76bc6b9adc41dace6e5c6fd65a6a9b6850d224f6453479f58df1876b2f4070b"
+    },
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/lockscreen/LockItem.qml",
+      "sha256": "632b8d1a49d66399401bf206d7544cfaada2bc4d9c8d04b0dab579f8636aa777"
+    }
+  ],
+  "catalogue": {
+    "id": "custom-lockscreen",
+    "version": "0.2.0",
+    "licence": "GPL-3.0-only",
+    "authors": [
+      "staple"
+    ],
+    "upstream": "https://codeberg.org/staple/sfos-patch-custom-lockscreen"
+  }
+}

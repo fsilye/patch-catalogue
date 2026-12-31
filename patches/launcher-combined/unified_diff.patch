@@ -1,0 +1,1241 @@
+--- a/usr/share/jolla-settings/pages/ApplicationsGrid.qml
++++ b/usr/share/jolla-settings/pages/ApplicationsGrid.qml
+@@ -9,9 +9,47 @@
+ import Sailfish.Silica 1.0
+ import Sailfish.Lipstick 1.0
+ import com.jolla.settings 1.0
++import Nemo.Configuration 1.0
+ 
+ Item {
+     id: root
++    
++    ConfigurationGroup {
++        id: appGridSettings
++        path: "/apps/jolla-settings/applicationsPage"
++        property bool applicationsSettings: false
++    }
++    
++    ConfigurationGroup {
++        id: launcherGridSettings
++        path: "/apps/lipstick-jolla-home-qt5/launcherGrid"
++        
++        property int columns: 4
++        property int rows: 6
++        property int lcolumns: 4
++        property int lrows: 4
++        property bool zoomIcons: false
++        property bool zoomFonts: false
++        property real zoomValue: 1.0
++    }
++    
++    Binding {
++        target: gridView
++        property: "rows"
++        when: appGridSettings.applicationsSettings
++        value: pageStack.currentPage.isPortrait
++               ? launcherGridSettings.rows
++               : launcherGridSettings.lrows
++    }
++
++    Binding {
++        target: gridView
++        property: "columns"
++        when: appGridSettings.applicationsSettings
++        value: pageStack.currentPage.isPortrait
++               ? launcherGridSettings.columns
++               : launcherGridSettings.lcolumns
++    }
+ 
+     property alias gridView: gridView
+     property bool sectionHeaderVisible: true
+@@ -97,9 +135,16 @@
+             }
+         }
+ 
+-        delegate: LauncherGridItem {
++        delegate: MyLauncherGridItem {
+             id: appItem
+ 
++            iconScale: appGridSettings.applicationsSettings
++                       && launcherGridSettings.zoomIcons
++                       ? launcherGridSettings.zoomValue : 1.0
++            fontScale: appGridSettings.applicationsSettings
++                       && launcherGridSettings.zoomFonts
++                       ? launcherGridSettings.zoomValue : 1.0
++
+             property int modelIndex: index
+             property bool configurable: !!model.section
+                                         && ((model.section.count(1) > 0)
+--- /dev/null
++++ b/usr/share/jolla-settings/pages/MyLauncherGridItem.qml
+@@ -0,0 +1,78 @@
++import QtQuick 2.6
++import Sailfish.Silica 1.0
++import Sailfish.Silica.private 1.0 as Private
++import com.jolla.settings 1.0
++import Sailfish.Lipstick 1.0
++
++MouseArea {
++    id: appItem
++
++    property alias icon: appIcon.icon
++    property alias iconStatus: appIcon.status
++    property alias text: appTitle.text
++    property alias textColor: appTitle.color
++    property alias maximumLineCount: appTitle.maximumLineCount
++    property alias wrapMode: appTitle.wrapMode
++
++    property real iconScale: 1.0
++    property real fontScale: 1.0
++
++    // An unavailable item is shown faint and does nothing, but the keys still reach it.
++    property bool available: true
++    property bool down: pressed && containsMouse
++    property bool highlighted: down
++    property alias topPadding: appIcon.y
++
++    objectName: "MyLauncherGridItem"
++
++    implicitHeight: appIcon.height + appTitle.height
++    acceptedButtons: available ? Qt.LeftButton : Qt.NoButton
++    activeFocusOnTab: Private.KeyNavigationConfig.enabled && enabled
++
++    Keys.onPressed: Private.KeyNavigationConfig.acceptActivateKey(event, enabled && available, appItem)
++    Keys.onReleased: {
++        if (Private.KeyNavigationConfig.acceptActivateRelease(event, enabled && available, appItem)) {
++            clicked(null)
++        }
++    }
++
++    Rectangle {
++        anchors.fill: parent
++        visible: appItem.activeFocus
++        radius: Theme.paddingSmall
++        color: appItem.available ? border.color : "transparent"
++        border.width: appItem.available ? 0 : Math.round(2 * Theme.pixelRatio)
++        border.color: Theme.rgba(Theme.highlightBackgroundColor, Theme.highlightBackgroundOpacity)
++    }
++
++    LauncherIcon {
++        id: appIcon
++
++        size: Theme.iconSizeLauncher * appItem.iconScale
++
++        y: Math.round((parent.height - (height + appTitle.height)) / 2)
++        anchors.horizontalCenter: parent.horizontalCenter
++        opacity: appItem.enabled && appItem.available ? 1 : Theme.opacityFaint
++        pressed: highlighted
++        icon: launcher ? launcher.iconId : ""
++    }
++
++    Text {
++        id: appTitle
++
++        anchors {
++            top: appIcon.bottom
++            topMargin: Theme.paddingSmall
++            left: parent.left
++            right: parent.right
++        }
++
++        horizontalAlignment: Text.AlignHCenter
++        opacity: appItem.enabled && appItem.available ? 1 : Theme.opacityFaint
++        font.pixelSize: Theme.fontSizeTiny * appItem.fontScale
++        elide: Text.ElideRight
++        textFormat: Text.PlainText
++        color: highlighted ? Theme.highlightColor : Theme.primaryColor
++        text: launcher ? launcher.title : ""
++    }
++}
+--- /dev/null
++++ b/usr/share/lipstick-jolla-home-qt5/launcher/FolderIconBigGrid.qml
+@@ -0,0 +1,109 @@
++import QtQuick 2.0
++import Sailfish.Silica 1.0
++
++Item {
++    property var icons: []
++    property bool pressed
++
++    property int size: Theme.iconSizeLauncher
++    property int iconSize: size * 0.3
++
++    width: size
++    height: size
++
++   Grid {
++       columns: 3
++       rows: 3
++       spacing: Theme.paddingSmall
++
++       Image {
++           width: iconSize
++           height: iconSize
++
++           visible: icons.length > 0
++           source: visible ? iconSource(icons[0]) : ""
++
++           smooth: !iconIsLink(source)
++       }
++
++       Image {
++           width: iconSize
++           height: iconSize
++
++           visible: icons.length > 1
++           source: visible ? iconSource(icons[1]) : ""
++
++           smooth: !iconIsLink(source)
++       }
++
++       Image {
++           width: iconSize
++           height: iconSize
++
++           visible: icons.length > 2
++           source: visible ? iconSource(icons[2]) : ""
++
++           smooth: !iconIsLink(source)
++       }
++
++       Image {
++           width: iconSize
++           height: iconSize
++
++           visible: icons.length > 3
++           source: visible ? iconSource(icons[3]) : ""
++
++           smooth: !iconIsLink(source)
++       }
++
++       Image {
++           width: iconSize
++           height: iconSize
++
++           visible: icons.length > 4
++           source: visible ? iconSource(icons[4]) : ""
++
++           smooth: !iconIsLink(source)
++       }
++
++       Image {
++           width: iconSize
++           height: iconSize
++
++           visible: icons.length > 5
++           source: visible ? iconSource(icons[5]) : ""
++
++           smooth: !iconIsLink(source)
++       }
++
++       Image {
++           width: iconSize
++           height: iconSize
++
++           visible: icons.length > 6
++           source: visible ? iconSource(icons[6]) : ""
++
++           smooth: !iconIsLink(source)
++       }
++
++       Image {
++           width: iconSize
++           height: iconSize
++
++           visible: icons.length > 7
++           source: visible ? iconSource(icons[7]) : ""
++
++           smooth: !iconIsLink(source)
++       }
++
++       Image {
++           width: iconSize
++           height: iconSize
++
++           visible: icons.length > 8
++           source: visible ? iconSource(icons[8]) : ""
++
++           smooth: !iconIsLink(source)
++       }
++   }
++}
+--- /dev/null
++++ b/usr/share/lipstick-jolla-home-qt5/launcher/FolderIconCascade.qml
+@@ -0,0 +1,48 @@
++import QtQuick 2.0
++import Sailfish.Silica 1.0
++
++Item {
++    property var icons: []
++    property bool pressed
++
++    property int size: Theme.iconSizeLauncher
++    property int iconSize: size * 0.8
++
++    width: size
++    height: size
++
++    Image {
++        width: iconSize
++        height: iconSize
++        anchors.right: parent.right
++        anchors.bottom: parent.bottom
++
++        visible: icons.length > 2
++        source: visible ? iconSource(icons[2]) : ""
++
++        smooth: !iconIsLink(source)
++    }
++
++    Image {
++        width: iconSize
++        height: iconSize
++        anchors.centerIn: parent
++
++        visible: icons.length > 1
++        source: visible ? iconSource(icons[1]) : ""
++
++        smooth: !iconIsLink(source)
++    }
++
++    Image {
++        width: iconSize
++        height: iconSize
++        anchors.left: parent.left
++        anchors.top: parent.top
++
++        visible: icons.length > 0
++        source: visible ? iconSource(icons[0]) : ""
++
++        smooth: !iconIsLink(source)
++    }
++}
+--- /dev/null
++++ b/usr/share/lipstick-jolla-home-qt5/launcher/FolderIconGrid.qml
+@@ -0,0 +1,61 @@
++import QtQuick 2.0
++import Sailfish.Silica 1.0
++
++Item {
++    property var icons: []
++    property bool pressed
++
++    property int size: Theme.iconSizeLauncher
++    property int iconSize: size * 0.45
++
++    width: size
++    height: size
++
++    Image {
++        width: iconSize
++        height: iconSize
++        anchors.top: parent.top
++        anchors.right: parent.right
++
++        visible: icons.length > 1
++        source: visible ? iconSource(icons[1]) : ""
++
++        smooth: !iconIsLink(source)
++    }
++
++    Image {
++        width: iconSize
++        height: iconSize
++        anchors.top: parent.top
++        anchors.left: parent.left
++
++        visible: icons.length > 0
++        source: visible ? iconSource(icons[0]) : ""
++
++        smooth: !iconIsLink(source)
++    }
++
++    Image {
++        width: iconSize
++        height: iconSize
++        anchors.bottom: parent.bottom
++        anchors.left: parent.left
++
++        visible: icons.length > 2
++        source: visible ? iconSource(icons[2]) : ""
++
++        smooth: !iconIsLink(source)
++    }
++
++    Image {
++        width: iconSize
++        height: iconSize
++        anchors.bottom: parent.bottom
++        anchors.right: parent.right
++
++        visible: icons.length > 3
++        source: visible ? iconSource(icons[3]) : ""
++
++        smooth: !iconIsLink(source)
++    }
++}
+--- /dev/null
++++ b/usr/share/lipstick-jolla-home-qt5/launcher/FolderIconLoader.qml
+@@ -0,0 +1,128 @@
++import QtQuick 2.0
++import org.nemomobile.lipstick 0.1
++import Sailfish.Silica 1.0
++import Sailfish.Lipstick 1.0
++import com.jolla.lipstick 0.1
++
++Item {
++    id: root
++
++    width: size
++    height: size
++
++    property var folder
++    property bool pressed
++
++    property string icon: folder ? folder.iconId : ""
++    property int size: Theme.iconSizeLauncher
++
++    property int index: parseInt(icon.substr(-2, 2)) - 1
++    property bool isFolder: folder.type == LauncherModel.Folder
++
++    Item {
++       anchors.centerIn: parent
++       width: root.size * 1.5
++       height: root.size * 1.5
++
++       layer.effect: pressEffectComponent
++       layer.enabled: root.isFolder && root.index > 15 && root.pressed
++
++       Loader {
++           id: loader
++           anchors.centerIn: parent
++           sourceComponent: !isFolder || index < 16 ? defaultFolderIcon : extraFolderIconPool[index - 16]
++       }
++    }
++
++    Component {
++        id: defaultFolderIcon
++        LauncherIcon {
++            icon: root.icon
++            pressed: root.pressed
++            size: root.size
++        }
++    }
++
++    function iconFolderItems(count) {
++        var icons = []
++        for (var i = 0; i < folder.itemCount && i < count; i++) {
++            icons.push(folder.get(i).iconId)
++        }
++        return icons
++    }
++
++    function iconIsLink(value) {
++        if (typeof(value) == "object") {
++            return false
++        }
++        return value.indexOf(':/') !== -1 || value.indexOf("data:") == 0
++    }
++
++    function iconSource(value) {
++        if (iconIsLink(value)) {
++            return value
++        } else if (value.indexOf('/') === 0) {
++            return 'file://' + value
++        } else {
++            return 'image://theme/' + value
++        }
++    }
++
++    property var extraFolderIconPool: [
++        folderIconGridComponent,
++        folderIconBigGridComponent,
++        folderIconCascadeComponent,
++        folderIconStackComponent
++    ]
++
++    Component {
++        id: folderIconGridComponent
++        FolderIconGrid {
++            icons: iconFolderItems(4)
++            size: root.size
++        }
++    }
++
++    Component {
++        id: folderIconBigGridComponent
++        FolderIconBigGrid {
++            icons: iconFolderItems(9)
++            size: root.size
++        }
++    }
++
++    Component {
++        id: folderIconCascadeComponent
++        FolderIconCascade {
++            icons: iconFolderItems(3)
++            size: root.size
++        }
++    }
++
++    Component {
++        id: folderIconStackComponent
++        FolderIconStack {
++            icons: iconFolderItems(4)
++            size: root.size
++        }
++    }
++
++    Component {
++        id: pressEffectComponent
++        ShaderEffect {
++            property variant source
++            property color color: Theme.rgba(Theme.highlightBackgroundColor, 0.4)
++            fragmentShader: "
++            uniform sampler2D source;
++            uniform highp vec4 color;
++            uniform lowp float qt_Opacity;
++            varying highp vec2 qt_TexCoord0;
++            void main(void)
++            {
++                highp vec4 pixelColor = texture2D(source, qt_TexCoord0);
++                gl_FragColor = vec4(mix(pixelColor.rgb/max(pixelColor.a, 0.00390625), color.rgb/max(color.a, 0.00390625), color.a) * pixelColor.a, pixelColor.a) * qt_Opacity;
++            }
++            "
++        }
++    }
++}
+--- /dev/null
++++ b/usr/share/lipstick-jolla-home-qt5/launcher/FolderIconStack.qml
+@@ -0,0 +1,69 @@
++import QtQuick 2.0
++import Sailfish.Silica 1.0
++
++Item {
++    property var icons: []
++    property bool pressed
++
++    property int size: Theme.iconSizeLauncher
++    property int iconSize: size * 0.7
++
++    width: size
++    height: size
++
++    Image {
++        width: iconSize
++        height: iconSize
++        anchors.bottom: parent.bottom
++        anchors.left: parent.left
++
++        visible: icons.length > 3
++        source: visible ? iconSource(icons[3]) : ""
++
++        smooth: !iconIsLink(source)
++
++        rotation: 25
++    }
++
++    Image {
++        width: iconSize
++        height: iconSize
++        anchors.bottom: parent.bottom
++        anchors.right: parent.right
++
++        visible: icons.length > 2
++        source: visible ? iconSource(icons[2]) : ""
++
++        smooth: !iconIsLink(source)
++
++        rotation: -25
++    }
++
++    Image {
++        width: iconSize
++        height: iconSize
++        anchors.top: parent.top
++        anchors.right: parent.right
++
++        visible: icons.length > 1
++        source: visible ? iconSource(icons[1]) : ""
++
++        smooth: !iconIsLink(source)
++
++        rotation: -25
++    }
++
++    Image {
++        width: iconSize
++        height: iconSize
++        anchors.top: parent.top
++        anchors.left: parent.left
++
++        visible: icons.length > 0
++        source: visible ? iconSource(icons[0]) : ""
++
++        smooth: !iconIsLink(source)
++
++        rotation: 25
++    }
++}
+--- a/usr/share/lipstick-jolla-home-qt5/launcher/Launcher.qml
++++ b/usr/share/lipstick-jolla-home-qt5/launcher/Launcher.qml
+@@ -18,6 +18,14 @@
+ 
+ SilicaListView {
+     id: launcherPager
++    
++    ConfigurationGroup {
++		id: launcherSettings
++		path: "/apps/lipstick-jolla-home-qt5/launcher"
++		property bool freeScroll: true
++		property bool useScroll: true
++		onFreeScrollChanged: launcher.manageDummyPages()
++    }
+ 
+     // Several home screen layers can hold focus, so take it back when shown.
+     onVisibleChanged: {
+@@ -36,7 +44,7 @@
+     readonly property Item currentGrid: openedChildFolder ? openedChildFolder.grid : launcher
+ 
+     onEditModeChanged: {
+-        if (launcher.scrollsByRow) {
++        if (launcherSettings.freeScroll || launcher.scrollsByRow) {
+             return
+         }
+         if (editMode) {
+@@ -47,14 +55,19 @@
+             restoreSnapMode.start()
+         }
+     }
++    
++    VerticalScrollDecorator {
++		flickable: launcherPager
++		visible: launcherSettings.freeScroll && launcherSettings.useScroll && launcherPager.contentHeight > launcherPager.height
++	}
+ 
+     model: ListModel {}
+     delegate: Item {
+         width: launcherPager.width
+-        height: launcherPager.height
++        height: launcherSettings.freeScroll ? launcher.cellHeight : launcherPager.height
+     }
+-    snapMode: launcher.scrollsByRow ? ListView.NoSnap : ListView.SnapOneItem
+-    highlightRangeMode: launcher.scrollsByRow ? ListView.NoHighlightRange : ListView.StrictlyEnforceRange
++    snapMode: (launcherSettings.freeScroll || launcher.scrollsByRow) ? ListView.NoSnap : ListView.SnapOneItem
++    highlightRangeMode: (launcherSettings.freeScroll || launcher.scrollsByRow) ? ListView.NoHighlightRange : ListView.StrictlyEnforceRange
+     cacheBuffer: height * model.count
+ 
+     // Match velocity with EdgeLayer gesture transition's 200ms (0.2s below) duration
+@@ -227,9 +240,6 @@
+         LauncherGrid {
+             id: launcher
+ 
+-            property Item remorse
+-            property bool removeApplicationEnabled
+-
+             launcherEditMode: removeApplicationEnabled && !openedChildFolder
+ 
+             gridManager.onScroll: launcherPager.scroll(up)
+@@ -317,11 +327,13 @@
+             Component.onCompleted: manageDummyPages()
+             onContentHeightChanged: manageDummyPages()
+             onLauncherEditModeChanged: manageDummyPages()
++            onColumnsChanged: manageDummyPages()
++            onCountChanged: manageDummyPages()
+ 
+             function manageDummyPages() {
+                 if (launcherPager.height > 0) {
+                     // Create dummy pages to allow paging
+-                    var pageCount = Math.ceil(contentHeight / launcherPager.height)
++                    var pageCount = launcherSettings.freeScroll ? Math.ceil(count / columns) : Math.ceil(contentHeight/launcherPager.height)
+                     while (launcherPager.model.count < pageCount) {
+                         launcherPager.model.append({ "name": "dummy" })
+                     }
+@@ -336,20 +348,6 @@
+                 target: launcher.contentItem
+             }
+ 
+-            function removeApplication(desktopFile, title) {
+-                if (!remorse) {
+-                    remorse = remorseComponent.createObject(launcherPager)
+-                } else if (remorse.desktopFile !== "" && remorse.desktopFile !== desktopFile) {
+-                    remorse.removePackageByDesktopFile()
+-                    remorse.cancel()
+-                }
+-                remorse.desktopFile = desktopFile
+-
+-                //: Notification indicating that an application will be removed, %1 will be replaced by application name
+-                //% "Uninstalling %1"
+-                remorse.execute(qsTrId("lipstick-jolla-home-no-uninstalling").arg(title))
+-            }
+-
+             ConfigurationValue {
+                 id: developerModeEnabled
+ 
+@@ -363,32 +361,6 @@
+                 value: launcher.cellHeight
+             }
+ 
+-            Component {
+-                id: remorseComponent
+-
+-                RemorsePopup {
+-                    property string desktopFile
+-
+-                    function removePackageByDesktopFile() {
+-                        if (desktopFile !== "") {
+-                            installationHandler.call("removePackageByDesktopFile", desktopFile)
+-                            desktopFile = ""
+-                        }
+-                    }
+-
+-                    z: 100
+-                    onTriggered: removePackageByDesktopFile()
+-                    onCanceled: desktopFile = ""
+-
+-                    DBusInterface {
+-                        id: installationHandler
+-
+-                        service: "org.sailfishos.installationhandler"
+-                        path: "/org/sailfishos/installationhandler"
+-                        iface: "org.sailfishos.installationhandler"
+-                    }
+-                }
+-            }
+         }
+     }
+ }
+--- a/usr/share/lipstick-jolla-home-qt5/launcher/LauncherFolder.qml
++++ b/usr/share/lipstick-jolla-home-qt5/launcher/LauncherFolder.qml
+@@ -12,23 +12,18 @@
+ import Sailfish.Lipstick 1.0
+ import com.jolla.lipstick 0.1
+ 
+-Rectangle {
++Dialog {
+     id: launcherFolder
+ 
++	_clickablePageIndicators: false
++    allowedOrientations: Lipstick.compositor.topmostWindowOrientation
++    property var launcherPager
+     property alias model: launcherGrid.model
+     property alias grid: launcherGrid
+     property bool selectIcon
+     property Item iconSelector
+     property int visibleRowCount: launcherGrid.rows - 2
+ 
+-    Connections {
+-        target: Desktop.instance.switcher
+-        onAppShowInProgressChanged: {
+-            if (Desktop.instance.switcher.appShowInProgress)
+-                close()
+-        }
+-    }
+-
+     Keys.onPressed: event.accepted = _isCloseKey(event.key)
+     Keys.onReleased: {
+         event.accepted = _isCloseKey(event.key)
+@@ -41,12 +36,10 @@
+         return key === Qt.Key_Escape || key === Qt.Key_Back
+     }
+ 
+-    function close() {
++    function close(animate) {
+         launcherGrid.setEditMode(false)
+-        opacity = 0.0
+-        enabled = false
+         Lipstick.compositor.launcherLayer.pinned = false
+-        destroy(450)
++        reject()
+     }
+ 
+     onVisibleChanged: {
+@@ -54,20 +47,6 @@
+             launcherFolder.close()
+     }
+ 
+-    z: 10
+-    opacity: 0.0
+-    Behavior on opacity { SmoothedAnimation { duration: 400; velocity: 1000 / duration } }
+-
+-    gradient: Gradient {
+-        GradientStop { position: 0.0; color: Theme.rgba(Theme.overlayBackgroundColor, 1.0) }
+-        GradientStop { position: 1.0; color: Theme.rgba(Theme.overlayBackgroundColor, Theme.opacityOverlay) }
+-    }
+-
+-    width: launcherPager.width
+-    height: launcherPager.height
+-
+-    Component.onCompleted: opacity = 1.0
+-
+     Connections {
+         target: Lipstick.compositor
+         onDisplayOff: launcherFolder.close()
+@@ -116,7 +95,7 @@
+                 } else if (selectIcon) {
+                     selectIcon = false
+                 } else if (!launcherGrid.launcherEditMode) {
+-                    launcherFolder.close()
++                    launcherFolder.close(true)
+                 }
+                 launcherGrid.setEditMode(false)
+             }
+@@ -130,11 +109,13 @@
+             property bool doubleHandle: Screen.topCutout.height > 0
+ 
+             width: parent.width
+-            height: topPadding + launcherGrid.cellHeight - Theme.fontSizeExtraSmall/2
++            height: topPadding + launcherIcon.height + Theme.paddingLarge
+             gradient: Gradient {
+                 GradientStop { position: 0.0; color: Theme.rgba(Theme.primaryColor, 0.0) }
+                 GradientStop { position: 1.0; color: Theme.rgba(Theme.primaryColor, 0.15) }
+             }
++            
++            opacity: 1 - footer.opacity
+ 
+             Image {
+                 anchors.horizontalCenter: parent.horizontalCenter
+@@ -155,25 +136,25 @@
+             }
+ 
+             MouseArea {
+-                id: icon
++                id: iconHeader
+ 
+                 objectName: "LauncherFolder_icon"
+-                width: launcherGrid.cellWidth
++                width: height
+                 height: parent.height
+-                x: launcherGrid.x // launcherGrid is centered in its parent
+-
+-                LauncherIcon {
+-                    y: header.topPadding + (launcherGrid.cellHeight - height - Theme.fontSizeExtraSmall) / 2
+-                    icon: model.iconId
+-                    anchors.horizontalCenter: parent.horizontalCenter
+-                    pressed: icon.pressed && icon.containsMouse
+-
++                x: Theme.paddingMedium
++                
++                FolderIconLoader {
++                    id: launcherIcon
++                    folder: model
++                    anchors.centerIn: parent
++                    pressed: iconHeader.pressed && iconHeader.containsMouse
+                     Text {
+                         font.pixelSize: Theme.fontSizeExtraLarge
+                         font.family: Theme.fontFamilyHeading
+                         color: Theme.lightPrimaryColor
+                         text: model.itemCount
+                         anchors.centerIn: parent
++                        visible: launcherIcon.index < 16
+                     }
+                 }
+ 
+@@ -192,9 +173,13 @@
+             TextField {
+                 id: titleEditor
+ 
+-                x: icon.x + icon.width - Theme.paddingLarge
+-                width: parent.width - x - icon.x
+-                y: header.topPadding + (launcherGrid.cellHeight - height - Theme.fontSizeExtraSmall) / 2
++                anchors {
++                    left: iconHeader.right
++                    leftMargin: -Theme.paddingLarge
++                    right: parent.right
++                    verticalCenter: parent.verticalCenter
++                }
++                autoScrollEnabled: false
+                 font.pixelSize: Theme.fontSizeExtraLarge
+                 font.family: Theme.fontFamilyHeading
+                 text: model.title
+@@ -224,8 +209,8 @@
+                 anchors {
+                     right: titleEditor.right
+                     rightMargin: Theme.horizontalPageMargin
+-                    top: titleEditor.bottom
+-                    topMargin: -Theme.paddingMedium
++                    bottom: parent.bottom
++                    bottomMargin: Theme.paddingMedium
+                 }
+                 font.pixelSize: Theme.fontSizeSmall
+                 color: Theme.highlightColor
+@@ -242,8 +227,8 @@
+             // Use a clipper item to clip slightly outside the GridView area
+             anchors.top: header.bottom
+             width: parent.width
+-            height: launcherGrid.height + Theme.fontSizeExtraSmall
+-            clip: true
++            height: launcherGrid.height
++            clip: launcherGrid.reorderItem ? false : true
+ 
+             LauncherGrid {
+                 id: launcherGrid
+@@ -259,12 +244,11 @@
+                 }
+ 
+                 gridManager.dragContainer: launcherFolder
+-                onItemLaunched: launcherFolder.close()
+                 header: null
+                 y: Theme.fontSizeExtraSmall/2
+                 topMargin: 0
+                 bottomMargin: 0
+-                height: visibleRowCount >= 2 ? cellHeight * visibleRowCount
++                height: visibleRowCount >= 2 ? launcherFolder.height - header.height
+                                              : Math.round(cellHeight * 1.5)
+                 cacheBuffer: height
+                 displayMarginBeginning: Theme.fontSizeExtraSmall/2
+@@ -272,6 +256,7 @@
+                 enabled: !titleEditor.activeFocus && !selectIcon
+                 Behavior on opacity { FadeAnimation { duration: 300 } }
+                 opacity: enabled ? 1.0 : (selectIcon ? 0.0 : Theme.opacityLow)
++                footer: Item { width: 1; height: Theme.paddingSmall}
+ 
+                 NumberAnimation {
+                     id: contentYAnimation
+@@ -296,14 +281,14 @@
+                             } else if (selectIcon) {
+                                 selectIcon = false
+                             } else if (!launcherGrid.launcherEditMode) {
+-                                launcherFolder.close()
++                                launcherFolder.close(true)
+                             }
+                             launcherGrid.setEditMode(false)
+                         }
+                     }
+                 }
+ 
+-                VerticalScrollDecorator {}
++                VerticalScrollDecorator { anchors.rightMargin: -launcherGrid.x }
+             }
+         }
+ 
+@@ -315,8 +300,8 @@
+                 if (item) {
+                     // The odd launcherGrid.reorderItem.y line below is to force revaluation of this binding
+                     launcherGrid.reorderItem.y
+-                    var itemY = launcherGrid.mapFromItem(item, 0, 0).y
+-                    if (itemY + item.height/2 > launcherGrid.height)
++                    var itemY = header.mapFromItem(item, 0, 0).y
++                    if (itemY < header.height / 2)
+                         return true
+                 }
+                 return false
+@@ -325,15 +310,12 @@
+                                   || model.itemCount > launcherGrid.columns * visibleRowCount)
+                                  && !selectIcon
+ 
+-            height: visibleRowCount >= 2 ? launcherGrid.cellHeight - Theme.fontSizeExtraSmall/2
++            height: visibleRowCount >= 2 ? header.height
+                                          : Math.round(launcherGrid.cellHeight / 2)
+             width: parent.width
+-            y: parent.height - (shown ? height : 0)
+-            Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.InOutQuad } }
++            y: 0
+             opacity: launcherGrid.launcherEditMode && launcherGrid.reorderItem
+-                     ? (draggedIntoFooter ? 1.0 : Theme.opacityHigh)
+-                     : (model.itemCount > launcherGrid.columns * visibleRowCount && shown
+-                        ? Theme.opacityHigh : 0.0)
++                     ? (draggedIntoFooter ? 1.0 : 0.8) : 0.0
+             Behavior on opacity { FadeAnimation {} }
+             color: Theme.highlightDimmerColor
+             gradient: Gradient {
+@@ -387,21 +369,22 @@
+ 
+                     columns: Math.floor(launcherGrid.width/launcherGrid.cellWidth)
+                     Repeater {
+-                        model: 16
++                        model: 20
+                         delegate: MouseArea {
+                             id: folderIcon
+ 
+-                            objectName: "LauncherFolder_folderIcon"
+                             width: launcherGrid.cellWidth
+                             height: launcherGrid.cellHeight
+ 
+-                            LauncherIcon {
++                            FolderIconLoader {
+                                 id: folderLauncherIcon
+ 
+                                 anchors {
+                                     centerIn: parent
+                                     verticalCenterOffset: Math.round(-Theme.fontSizeExtraSmall/2)
+                                 }
++                                folder: launcherFolder.model
++                                index: model.index
+                                 icon: "image://theme/icon-launcher-folder-" + (index >= 9 ? (index + 1)
+                                                                                           : "0" + (index + 1))
+                                 pressed: folderIcon.pressed && folderIcon.containsMouse
+--- a/usr/share/lipstick-jolla-home-qt5/launcher/LauncherGrid.qml
++++ b/usr/share/lipstick-jolla-home-qt5/launcher/LauncherGrid.qml
+@@ -19,6 +19,44 @@
+ 
+ IconGridViewBase {
+     id: gridview
++    
++    ConfigurationGroup {
++        id: launcherGridSettings
++        path: "/apps/lipstick-jolla-home-qt5/launcherGrid"
++        property int columns: 4 // Math.floor(launcherPager.width / minimumCellWidth)
++        property int rows: 6 // Math.floor(launcherPager.height / minimumCellHeight)
++        property int lcolumns: 4
++        property int lrows: 4
++        property bool editLabelVisible: true
++        property bool zoomIcons: false
++        property bool zoomFonts: false
++        property real zoomValue: 1.0
++    }
++ 
++    property bool isPortrait: launcherPager.height > launcherPager.width
++
++    add: Transition {
++        SequentialAnimation {
++            NumberAnimation { properties: "z"; to: -1; duration: 1 }
++            NumberAnimation { properties: "opacity"; to: 0.0; duration: 1 }
++            NumberAnimation { properties: "x,y"; duration: 1 }
++            NumberAnimation { properties: "z"; to: 0; duration: 200 }
++            NumberAnimation { properties: "opacity"; from: 0.0; to: 1.0; duration: 100 }
++        }
++    }
++    remove: Transition {
++        ParallelAnimation {
++            NumberAnimation { properties: "z"; to: -1; duration: 1 }
++            NumberAnimation { properties: "x"; to: 0; duration: 100 }
++            NumberAnimation { properties: "opacity"; to: 0.0; duration: 100 }
++        }
++    }
++    move: Transition {
++        NumberAnimation { properties: "x,y"; duration: 200 }
++    }
++    displaced: Transition {
++        NumberAnimation { properties: "x,y"; duration: 200 }
++    }
+ 
+     property bool launcherEditMode: removeApplicationEnabled
+     property var launcherModel: model
+@@ -30,6 +68,9 @@
+             forceActiveFocus()
+         }
+     }
++    rows: isPortrait ? launcherGridSettings.rows : launcherGridSettings.lrows
++    columns: isPortrait ? launcherGridSettings.columns : launcherGridSettings.lcolumns
++    initialCellWidth: (launcherPager.width - 2*horizontalMargin) / (columns + (isPortrait ? 0 : 1))
+     property alias reorderItem: gridManager.reorderItem
+     property alias gridManager: gridManager
+     property bool canUninstall: AccessControl.hasGroup(AccessControl.RealUid, "sailfish-system")
+@@ -60,6 +101,13 @@
+     readonly property bool rollNames: featurePhoneAppearance.value || Screen.sizeCategory <= Screen.Small
+ 
+     signal itemLaunched
++    
++    onCellHeightChanged: updateHintHeight()
++    Component.onCompleted: updateHintHeight()
++    
++    function updateHintHeight() {
++        Lipstick.compositor.launcherLayer.hintHeight = cellHeight
++    }
+ 
+     function categoryQsTrIds() {
+         //% "AudioVideo"
+@@ -95,15 +143,7 @@
+             // should never happen
+             openedChildFolder.close()
+         }
+-
+-        if (!folderComponent) {
+-            folderComponent = Qt.createComponent("LauncherFolder.qml")
+-            if (folderComponent.status == Component.Error) {
+-                console.log("Error opening folder", folderComponent.errorString())
+-                return
+-            }
+-        }
+-        openedChildFolder = folderComponent.createObject(launcherPager, { 'model': folder })
++        openedChildFolder = pageStack.push(Qt.resolvedUrl("LauncherFolder.qml"), { 'model': folder, 'launcherPager': launcherPager })
+     }
+ 
+     function setEditMode(enabled) {
+@@ -519,8 +559,7 @@
+         }
+ 
+         onReleased: {
+-            if (!rootFolder
+-                    && gridview.mapFromItem(wrapper.contentItem, 0, 0).y + wrapper.height/2 > gridview.height) {
++            if (!rootFolder && gridview.mapFromItem(wrapper.contentItem, 0, 0).y + launcherIcon.size < 0) {
+                 var parentFolderIndex = launcherModel.parentFolder.indexOf(launcherModel)
+                 launcherModel.parentFolder.moveToFolder(model.object, launcherModel.parentFolder,
+                                                         parentFolderIndex + 1)
+@@ -608,7 +647,7 @@
+                               launcherClockConfig.launcher_highlight_opacity)
+         }
+ 
+-        LauncherIcon {
++        FolderIconLoader {
+             id: launcherIcon
+ 
+             anchors {
+@@ -616,17 +655,19 @@
+                 verticalCenterOffset: Math.floor(-launcherText.height / 2)
+             }
+             icon: model.object.iconId
++            folder: model.object
+             pressed: down
+             opacity: isUpdating && folderItemCount == 0 ? Theme.opacityFaint
+                                                         : wrapper.itemOpacity
+-
++            size: Theme.iconSizeLauncher * (launcherGridSettings.zoomIcons ? launcherGridSettings.zoomValue : 1.0)
++            
+             Text {
+                 font.pixelSize: Theme.fontSizeExtraLarge
+                 font.family: Theme.fontFamilyHeading
+                 text: folderItemCount > 0 ? folderItemCount : ""
+                 color: Theme.lightPrimaryColor
+                 anchors.centerIn: parent
+-                visible: !isUpdating || model.object.updatingProgress < 0 || model.object.updatingProgress > 100
++                visible: launcherIcon.index < 16 && (!launcherEditMode || isFolder || launcherGridSettings.editLabelVisible)
+                 opacity: reorderItem && folderItemCount >= 99 ? Theme.opacityLow : 1.0
+             }
+         }
+@@ -688,7 +729,7 @@
+                 truncationMode: rolling ? TruncationMode.None : TruncationMode.Fade
+ 
+                 color: down ? Theme.highlightColor : Theme.primaryColor
+-                font.pixelSize: gridview.launcherLabelFontSize
++                font.pixelSize: gridview.launcherLabelFontSize * (launcherGridSettings.zoomFonts ? launcherGridSettings.zoomValue : 1.0)
+                 text: object.title.replace(/\n|\r/g, " ")
+                 textFormat: Text.PlainText
+             }
+@@ -728,7 +769,7 @@
+                             && AppControl.isUninstallable(object.filePath)
+                             && !object.isUpdating
+                             && (!isAndroidApp || appsupportPolicy.value)
+-                onClicked: launcher.removeApplication(object.filePath, object.title)
++                onClicked: removeApplication(object.filePath, object.title)
+             }
+         }
+     }
+--- a/usr/share/lipstick-jolla-home-qt5/launcher/LauncherView.qml
++++ b/usr/share/lipstick-jolla-home-qt5/launcher/LauncherView.qml
+@@ -11,6 +11,8 @@
+ import Sailfish.Silica.private 1.0
+ import Nemo.Configuration 1.0
+ import com.jolla.lipstick 0.1
++import Nemo.DBus 2.0
++import Sailfish.Silica.private 1.0 as SilicaPrivate
+ import "../main"
+ 
+ ApplicationWindow {
+@@ -21,12 +23,56 @@
+ //    enabled: !Lipstick.compositor.deviceIsLocked
+ 
+     allowedOrientations: Lipstick.compositor.topmostWindowOrientation
++ 
++    property Item remorse
++    property bool removeApplicationEnabled
++
++    function removeApplication(desktopFile, title) {
++        if (!remorse) {
++            remorse = remorseComponent.createObject(pageStack.currentPage)
++        } else if (remorse.desktopFile !== "" && remorse.desktopFile !== desktopFile) {
++            remorse.removePackageByDesktopFile()
++            remorse.cancel()
++        }
++        remorse.desktopFile = desktopFile
++
++        //: Notification indicating that an application will be removed, %1 will be replaced by application name
++        //% "Uninstalling %1"
++        remorse.execute(qsTrId("lipstick-jolla-home-no-uninstalling").arg(title))
++    }
++
++    Component {
++        id: remorseComponent
++
++        RemorsePopup {
++            property string desktopFile
++
++            function removePackageByDesktopFile() {
++                if (desktopFile !== "") {
++                    installationHandler.call("removePackageByDesktopFile", desktopFile)
++                    desktopFile = ""
++                }
++            }
++
++            z: 100
++            onTriggered: removePackageByDesktopFile()
++            onCanceled: desktopFile = ""
++
++            DBusInterface {
++                id: installationHandler
++                service: "org.sailfishos.installationhandler"
++                path: "/org/sailfishos/installationhandler"
++                iface: "org.sailfishos.installationhandler"
++            }
++        }
++    }
++    
+     defaultPageCutoutMode: CutoutMode.FullScreen
+ 
+     initialPage: Component { Page {
+         id: page
+ 
+-        allowedOrientations: Orientation.All
++        allowedOrientations: Lipstick.compositor.topmostWindowOrientation
+         layer.enabled: orientationTransitionRunning
+ 
+         // A product may replace the grid as the home view, named by configuration and
+@@ -83,7 +129,7 @@
+             id: launcher
+ 
+             // We don't want the pager to resize due to keyboard being shown.
+-            height: Math.ceil(page.height + pageStack.panelSize)
++            height: page.height
+             width: parent.width
+             // Stays instantiated while a home view is shown: the grid owns the
+             // application model and publishes it as
+--- a/usr/share/lipstick-jolla-home-qt5/layers/LauncherLayer.qml
++++ b/usr/share/lipstick-jolla-home-qt5/layers/LauncherLayer.qml
+@@ -2,6 +2,7 @@
+ import Sailfish.Silica 1.0
+ import Sailfish.Lipstick 1.0
+ import org.nemomobile.lipstick 0.1
++import Nemo.Configuration 1.0
+ import "../backgrounds"
+ 
+ EdgeLayer {
+@@ -16,6 +17,14 @@
+     property Item _pinningHint
+     readonly property bool closeFromEdge: pinned && _activePeek
+     property Item indicatorApplicationForeground
++    
++    ConfigurationGroup {
++        id: launcherLayerSettings
++        path: "/apps/lipstick-jolla-home-qt5/launcherLayer"
++        property bool glassBackground: true
++        property bool themedBackgroundColor: true
++        property real backgroundOpacity: 0.9
++    }
+ 
+     peekFilter {
+         enabled: Lipstick.compositor.systemInitComplete
+@@ -119,10 +128,22 @@
+     hintDuration: 600
+     _finishDragWithAnimation: !pinned && !_wasPinning
+ 
+-    MenuBackground {
++    Item {
+         z: -1
+         anchors.fill: parent
+         parent: launcherLayer.contentItem
++        
++        MenuBackground {
++            anchors.fill: parent
++            visible: launcherLayerSettings.glassBackground
++            opacity: launcherLayerSettings.backgroundOpacity
++        }
++		Rectangle {
++            anchors.fill: parent
++            visible: !launcherLayerSettings.glassBackground
++            color: launcherLayerSettings.themedBackgroundColor ? Theme.highlightDimmerColor : "black"
++            opacity: launcherLayerSettings.backgroundOpacity
++        }
+     }
+ 
+     Timer {

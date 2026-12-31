@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026, Frank Paul Silye
+# SPDX-License-Identifier: BSD-3-Clause
+"""Check that several Patches fit one after the other.
+
+    check-stack -v VERSION ID [ID ...]
+
+Patches that change files of the same package must fit on top of each
+other, in any order the user turns them on. This takes the original files
+from Jolla's public packages (as pm-test-patch does) and applies the
+Patches in the order given, then in the reverse order.
+
+Exit status: 0 both orders fit, 1 one does not, 2 usage error.
+"""
+
+import argparse
+import importlib.machinery
+import importlib.util
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+
+def load_pm_test_patch():
+    loader = importlib.machinery.SourceFileLoader("pm_test_patch", os.path.join(HERE, "pm-test-patch"))
+    spec = importlib.util.spec_from_loader("pm_test_patch", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def apply_in_order(pmt, files, diffs, order):
+    """Applies the diffs in order to a copy of files; returns the first that fails, or None."""
+    with tempfile.TemporaryDirectory(prefix="check-stack.") as tmp:
+        for path, data in files.items():
+            dest = os.path.join(tmp, path.lstrip("/"))
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "wb") as f:
+                f.write(data)
+        for pid in order:
+            r = subprocess.run(["patch", "-p1", "--batch", "--forward", "--silent"],
+                               input=diffs[pid], cwd=tmp, capture_output=True, text=True)
+            if r.returncode != 0:
+                return pid, r.stdout + r.stderr
+    return None, ""
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Check that Patches fit one after the other.")
+    ap.add_argument("-v", "--version", required=True, help="a public Sailfish OS version, e.g. 5.3.0.15")
+    ap.add_argument("-a", "--arch", default="aarch64")
+    ap.add_argument("ids", nargs="+", help="folder names in patches/")
+    args = ap.parse_args(argv)
+
+    pmt = load_pm_test_patch()
+    diffs, paths = {}, set()
+    for pid in args.ids:
+        path = os.path.join(ROOT, "patches", pid, "unified_diff.patch")
+        if not os.path.exists(path):
+            print("check-stack: no %s" % path, file=sys.stderr)
+            return 2
+        with open(path) as f:
+            diffs[pid] = f.read()
+        paths.update(pmt.diff_targets(diffs[pid]))
+
+    rel = pmt.Release(args.version, args.arch)
+    where = rel.find(sorted(paths))
+    files, by_rpm = {}, {}
+    for p, (_, url) in where.items():
+        by_rpm.setdefault(url, []).append(p)
+    for url, ps in by_rpm.items():
+        files.update(pmt.cpio_files(pmt.rpm_payload(rel.download(url)), set(ps)))
+
+    status = 0
+    for order in (args.ids, list(reversed(args.ids))):
+        failed, out = apply_in_order(pmt, files, diffs, order)
+        if failed:
+            print("%s: %s does not fit after %s" % (args.version, failed, ", ".join(order[:order.index(failed)]) or "nothing"))
+            print(out.strip())
+            status = 1
+        else:
+            print("%s: fits in this order: %s" % (args.version, ", ".join(order)))
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())

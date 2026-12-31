@@ -1,0 +1,270 @@
+--- /dev/null
++++ b/usr/share/jolla-settings/entries/force-largecovers-patch-application-switcher.json
+@@ -0,0 +1,16 @@
++{
++    "translation_catalog": "settings-system",
++    "entries": [
++        {
++            "path": "system_settings/look_and_feel/force_largecovers_patch_application_switcher",
++            "title": "Application switcher",
++            "translation_id": "settings_system-force_largecovers_patch_application_switcher",
++            "type": "page",
++            "icon": "image://theme/icon-m-levels",
++            "order": 320,
++            "params": {
++                "source": "/usr/share/jolla-settings/pages/force-largecovers-patch-application-switcher/force-largecovers-patch-application-switcher.qml"
++            }
++        }
++    ]
++}
+--- /dev/null
++++ b/usr/share/jolla-settings/pages/force-largecovers-patch-application-switcher/force-largecovers-patch-application-switcher.qml
+@@ -0,0 +1,86 @@
++/*
++ * force-cover-settings - permits to change switcher's cover size settings
++ * Copyright (C) 2016  Eugenio "g7" Paolantonio
++ * Modified in 2026 by Frank Paul Silye for Sailfish OS 5.3 (Patch Catalogue).
++ *
++ * This program is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU General Public License
++ * as published by the Free Software Foundation; either version 2
++ * of the License, or (at your option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
++ *
++*/
++
++import QtQuick 2.0
++import Sailfish.Silica 1.0
++import Nemo.Configuration 1.0
++
++Page {
++    id: self
++
++    property var coverSizeSettings: ["dynamic", "small", "large"]
++
++    ConfigurationGroup {
++        id: switcherSettings
++        
++        path: "/desktop/lipstick-jolla-home-qt5/homescreenSwitcher"
++
++        property string coverSize: "large"
++        property bool alwaysStickStatusBar: false
++
++    }
++
++    SilicaFlickable {
++
++        anchors.fill: parent
++        contentHeight: content.height
++
++        Column {
++            id: content
++            width: parent.width
++
++            PageHeader {
++                title: "Application switcher"
++            }
++
++            ComboBox {
++                /* Switcher cover size */
++                id: switcherCoverSize
++
++                currentIndex: coverSizeSettings.indexOf(switcherSettings.coverSize)
++                onCurrentIndexChanged: {
++                    switcherSettings.coverSize = coverSizeSettings[currentIndex]
++                }
++
++                label: "Cover size"
++                description: "Controls the size of the covers in the application switcher"
++                menu: ContextMenu {
++                    MenuItem { text: "Dynamic" }
++                    MenuItem { text: "Small" }
++                    MenuItem { text: "Large" }
++                }
++            }
++
++            TextSwitch {
++                /* Stick status bar in events view */
++                id: alwaysStickStatusBarSwitch
++
++                automaticCheck: false
++                checked: switcherSettings.alwaysStickStatusBar
++                onClicked: switcherSettings.alwaysStickStatusBar = !switcherSettings.alwaysStickStatusBar
++
++                text: "Stick the Status Bar in Events view"
++                description: "If enabled, the Status Bar is sticked also in the Events view."
++            }
++
++        }
++    }
++}
+--- a/usr/share/lipstick-jolla-home-qt5/layers/EventsLayer.qml
++++ b/usr/share/lipstick-jolla-home-qt5/layers/EventsLayer.qml
+@@ -44,7 +44,7 @@
+     onHousekeepingChanged: if (housekeeping) Lipstick.compositor.topMenuLayer.housekeeping = false
+     onTopMenuHousekeepingChanged: if (topMenuHousekeeping) _housekeeping = false
+ 
+-    statusOffset: Math.min(contentY, statusBar.height + Theme.paddingMedium)
++    statusOffset: Lipstick.compositor.homeLayer.stickyStatusBar ? 0 : Math.min(contentY, statusBar.height + Theme.paddingMedium)
+     statusOpacity: menuOpen ? Theme.opacityLow : 1
+ 
+     onHousekeepingAllowedChanged: {
+--- a/usr/share/lipstick-jolla-home-qt5/layers/HomeLayer.qml
++++ b/usr/share/lipstick-jolla-home-qt5/layers/HomeLayer.qml
+@@ -26,6 +26,8 @@
+     property alias switcher: switcherLayer
+     property alias statusBar: statusBar
+     property alias partnerspaces: partnerspaces
++    property alias switcherSettings: switcherSettings
++    property alias stickyStatusBar: statusContainer.sticky
+ 
+     readonly property Item window: currentItem.window
+     readonly property bool active: currentItem.active
+@@ -50,6 +52,15 @@
+     readonly property real _minimizeThreshold: width * (1.0 - _minimizedScale) / 2
+     readonly property bool _transposed: Lipstick.compositor.topmostWindowAngle % 180 != 0
+ 
++    ConfigurationGroup {
++        id: switcherSettings
++
++        path: "/desktop/lipstick-jolla-home-qt5/homescreenSwitcher"
++
++        property string coverSize: "large"
++        property bool alwaysStickStatusBar: false
++    }
++
+     function partnerLayerForWindow(window) {
+         for (var layer = switcherLayer.rightItem; layer != eventsLayer; layer = layer.rightItem) {
+             if (JollaSystemInfo.isWindowForLauncherItem(window, layer.launcherItem)) {
+@@ -139,6 +150,8 @@
+ 
+         anchors.centerIn: parent
+ 
++        property bool sticky: (switcherSettings.alwaysStickStatusBar && currentItem == events) || currentItem == switcher
++
+         rotation: Lipstick.compositor.topmostWindowAngle
+         Behavior on rotation {
+             SequentialAnimation {
+@@ -154,20 +167,21 @@
+         height: rotation % 180 == 0
+                     ? Lipstick.compositor.height
+                     : Lipstick.compositor.width
+-        z: active ? 0 : -1000
++        z: active ? 0 : sticky ? 100 : -1000
+ 
+         StatusBar {
+             id: statusBar
+ 
+             property real opacityFromY: Math.max(0, (height + y*1.5) / height)
+ 
++            increaseGradient: statusContainer.sticky
+             backgroundVisible: true
+             y: -currentItem.statusOffset * (1.0 - homescreen.progress)
+                - (alternateItem ? alternateItem.statusOffset * homescreen.progress : 0)
+             updatesEnabled: Lipstick.compositor.homeActive
+                             || (Lipstick.compositor.peekingLayer.exposed
+                                 && !Lipstick.compositor.peekingLayer.opaque)
+-            opacity: Math.min(1.0, opacityFromY, currentItem.statusOpacity)
++            opacity: statusContainer.sticky ? 1.0 : Math.min(1.0, opacityFromY, currentItem.statusOpacity)
+         }
+     }
+ 
+--- a/usr/share/lipstick-jolla-home-qt5/layers/SwitcherLayer.qml
++++ b/usr/share/lipstick-jolla-home-qt5/layers/SwitcherLayer.qml
+@@ -23,7 +23,7 @@
+     property real contentY
+     property bool menuOpen
+ 
+-    statusOffset: Math.min(contentY, statusBar.height + Theme.paddingMedium)
++    statusOffset: (Lipstick.compositor.homeLayer.stickyStatusBar && !housekeeping) ? 0 : Math.min(contentY, statusBar.height + Theme.paddingMedium)
+     statusOpacity: menuOpen ? Theme.opacityLow : 1
+ 
+     Behavior on statusOpacity {
+--- a/usr/share/lipstick-jolla-home-qt5/statusarea/StatusBar.qml
++++ b/usr/share/lipstick-jolla-home-qt5/statusarea/StatusBar.qml
+@@ -10,6 +10,8 @@
+ 
+     property real baseY: Theme.paddingMedium + Theme.paddingSmall
+ 
++    property bool increaseGradient: false
++
+     property alias updatesEnabled: statusArea.updatesEnabled
+     property alias recentlyOnDisplay: statusArea.recentlyOnDisplay
+     property alias lockscreenMode: statusArea.lockscreenMode
+@@ -30,6 +32,7 @@
+             fill: parent
+             bottomMargin: -2 * Theme.paddingLarge
+         }
++        startColor: Theme.rgba(Theme.overlayBackgroundColor, increaseGradient ? 0.6 : 0.2)
+         opacity: 1.0 - Math.abs(statusBar.y / Theme.paddingMedium)
+     }
+ 
+--- a/usr/share/lipstick-jolla-home-qt5/switcher/Switcher.qml
++++ b/usr/share/lipstick-jolla-home-qt5/switcher/Switcher.qml
+@@ -29,6 +29,8 @@
+     property bool housekeeping
+     property bool menuOpen: housekeepingMenuActive
+ 
++    property string forcedCoverSize: Lipstick.compositor ? Lipstick.compositor.homeLayer.switcherSettings.coverSize : "dynamic"
++
+     property alias model: switcherModel
+ 
+     property int secondLastAppIndex
+@@ -122,11 +124,6 @@
+     onVisibleChanged: {
+         if (!visible) {
+             housekeeping = false
+-            // The view is completely hidden. The delay is a grace period, so
+-            // that if you quickly exit and reenter the view has not moved.
+-            resetPosition(300)
+-        } else {
+-            cancelResetPosition()
+         }
+         if (columnUpdateTimer.running) {
+             columnUpdateTimer.stop()
+@@ -475,6 +472,9 @@
+         visible: Lipstick.compositor.switcherLayer.scale === 1.0 && switcherRoot.contentHeight > switcherRoot.height
+     }
+ 
++    /* Update columns on switcherSettings's coverSizeChanged() signal */
++    Component.onCompleted: Lipstick.compositor.homeLayer.switcherSettings.onCoverSizeChanged.connect(switcherGrid.updateColumns)
++
+     MouseArea {
+         id: switcherWrapper
+ 
+@@ -510,7 +510,6 @@
+                 }
+             }
+ 
+-            readonly property bool allowSmallCovers: !largeScreen
+             readonly property int largeItemCount: largeColumns * largeRows
+             property QtObject ngfEffect
+ 
+@@ -530,7 +529,8 @@
+ 
+             function doUpdateColumns() {
+                 var cols = switcherGrid.largeColumns
+-                if (switcherGrid.allowSmallCovers && switcherModel.itemCount > switcherGrid.largeItemCount)
++                if ((switcherRoot.forcedCoverSize == "dynamic" && switcherModel.itemCount > switcherGrid.largeItemCount)
++                    || switcherRoot.forcedCoverSize == "small")
+                     cols = switcherGrid.smallColumns
+                 if (cols !== switcherGrid.columns) {
+                     scrollAnimation.stop()
+@@ -563,7 +563,8 @@
+                 ScriptAction {
+                     script: {
+                         var cols = switcherGrid.largeColumns
+-                        if (switcherGrid.allowSmallCovers && switcherModel.itemCount > switcherGrid.largeItemCount)
++                        if ((switcherRoot.forcedCoverSize == "dynamic" && switcherModel.itemCount > switcherGrid.largeItemCount)
++                            || switcherRoot.forcedCoverSize == "small")
+                             cols = switcherGrid.smallColumns
+                         switcherGrid.columns = cols
+                         switcherGrid.coverSize = switcherGrid.columns == switcherGrid.largeColumns

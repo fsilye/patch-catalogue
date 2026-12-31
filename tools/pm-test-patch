@@ -1,0 +1,425 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026, Frank Paul Silye
+# SPDX-License-Identifier: BSD-3-Clause
+"""Try a Patch on the real files of several Sailfish OS versions, on a PC.
+
+    pm-test-patch [options] PATCH_DIR_OR_DIFF
+
+For each Sailfish OS version, this downloads the public package index of
+releases.jolla.com, finds the package that holds each file the Patch
+changes, downloads that package, takes the file out of it and runs
+"patch --dry-run" on it. Nothing is installed; downloads are cached in
+~/.cache/pm-test-patch (or $PM_TEST_CACHE).
+
+The packages are Jolla's: they are only read here. Don't publish the
+cache or the files taken out of it.
+
+Needs Python 3.6+ and GNU patch. Exit code: 0 if the Patch fits every
+version that could be tried, 1 if it doesn't fit one, 2 on a usage error
+or when no version could be tried.
+"""
+
+import argparse
+import gzip
+import hashlib
+import io
+import json
+import lzma
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+
+SERVER = "https://releases.jolla.com"
+# Repositories of a release, in the order a file is looked for
+REPOS = [
+    "releases/{v}/hotfixes/{a}",
+    "releases/{v}/jolla/{a}",
+    "jolla-apps/{v}/{a}",
+    "releases/{v}/jolla-hw/adaptation-common/{a}",
+]
+USER_AGENT = "pm-test-patch/1.0"
+NS_REPO = "{http://linux.duke.edu/metadata/repo}"
+NS_COMMON = "{http://linux.duke.edu/metadata/common}"
+NS_FILES = "{http://linux.duke.edu/metadata/filelists}"
+VERSION_RE = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
+
+
+class NotPublic(Exception):
+    """The release has no public package index."""
+
+
+# ---------------------------------------------------------------- helpers
+
+def version_key(v):
+    return tuple(int(x) for x in v.split("."))
+
+
+def cache_dir():
+    base = os.environ.get("PM_TEST_CACHE") or os.path.join(
+        os.path.expanduser("~"), ".cache", "pm-test-patch")
+    os.makedirs(base, exist_ok=True)
+    return base
+
+
+def fetch(url, dest):
+    """Downloads url to dest once. Raises urllib.error.HTTPError."""
+    if os.path.exists(dest):
+        return dest
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    tmp = dest + ".part"
+    with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
+        shutil.copyfileobj(r, f)
+    os.replace(tmp, dest)
+    return dest
+
+
+def safe_part(text):
+    return re.sub(r"[^A-Za-z0-9._-]", "_", text)
+
+
+# ------------------------------------------------------------ the diff
+
+def diff_targets(diff_text):
+    """Paths (absolute, as on the phone) of the files a unified diff changes,
+    in order, read from its "+++" lines with -p1."""
+    out = []
+    for line in diff_text.splitlines():
+        if not line.startswith("+++ "):
+            continue
+        path = line[4:].split("\t")[0].strip()
+        if path.startswith("/"):
+            pass
+        elif "/" in path:
+            path = "/" + path.split("/", 1)[1]
+        else:
+            continue
+        if ".." in path.split("/") or path in out:
+            continue
+        out.append(path)
+    return out
+
+
+def rewrite_diff(diff_text, renames):
+    """Changes paths in "---"/"+++" lines: renames maps old -> new path."""
+    if not renames:
+        return diff_text
+    lines = []
+    for line in diff_text.splitlines(True):
+        if line.startswith(("--- ", "+++ ")):
+            for old, new in renames.items():
+                if old in line:
+                    line = line.replace(old, new, 1)
+                    break
+        lines.append(line)
+    return "".join(lines)
+
+
+# ------------------------------------------------- the package index
+
+class Release:
+    """The public package index of one Sailfish OS version and arch."""
+
+    def __init__(self, version, arch):
+        self.version = version
+        self.arch = arch
+        self.repos = []  # (base url, cache folder)
+        for r in REPOS:
+            path = r.format(v=version, a=arch)
+            base = "%s/%s" % (SERVER, path)
+            folder = os.path.join(cache_dir(), safe_part(path))
+            try:
+                fetch(base + "/repodata/repomd.xml", os.path.join(folder, "repomd.xml"))
+            except urllib.error.HTTPError as e:
+                if e.code in (403, 404):
+                    continue
+                raise
+            self.repos.append((base, folder))
+        if not any("/jolla/" in b for b, _ in self.repos):
+            raise NotPublic(version)
+
+    def _data(self, base, folder, kind):
+        root = ET.parse(os.path.join(folder, "repomd.xml")).getroot()
+        for d in root.findall(NS_REPO + "data"):
+            if d.get("type") == kind:
+                href = d.find(NS_REPO + "location").get("href")
+                return fetch("%s/%s" % (base, href), os.path.join(folder, os.path.basename(href)))
+        return None
+
+    def find(self, paths):
+        """Maps each path to (package name, rpm url) of the package that holds
+        it; paths no package holds are left out."""
+        wanted = set(paths)
+        found = {}
+        for base, folder in self.repos:
+            todo = wanted - set(found)
+            if not todo:
+                break
+            filelists = self._data(base, folder, "filelists")
+            primary = self._data(base, folder, "primary")
+            if not filelists or not primary:
+                continue
+            ids = {}  # pkgid -> [paths]
+            with gzip.open(filelists, "rb") as f:
+                for _, el in ET.iterparse(f):
+                    if el.tag != NS_FILES + "package":
+                        continue
+                    if el.get("arch") in (self.arch, "noarch"):
+                        for fe in el.findall(NS_FILES + "file"):
+                            if fe.text in todo:
+                                ids.setdefault(el.get("pkgid"), []).append(fe.text)
+                    el.clear()
+            if not ids:
+                continue
+            with gzip.open(primary, "rb") as f:
+                for _, el in ET.iterparse(f):
+                    if el.tag != NS_COMMON + "package":
+                        continue
+                    pid = el.find(NS_COMMON + "checksum")
+                    if pid is not None and pid.text in ids:
+                        href = el.find(NS_COMMON + "location").get("href")
+                        name = el.find(NS_COMMON + "name").text
+                        for p in ids[pid.text]:
+                            found.setdefault(p, (name, "%s/%s" % (base, href)))
+                    el.clear()
+        return found
+
+    def download(self, url):
+        rel = url[len(SERVER) + 1:]
+        return fetch(url, os.path.join(cache_dir(), "rpms", safe_part(rel)))
+
+
+# ----------------------------------------------------- reading an RPM
+
+def _header(data, pos):
+    if data[pos:pos + 3] != b"\x8e\xad\xe8":
+        raise ValueError("not an RPM header")
+    nindex, hsize = struct.unpack(">II", data[pos + 8:pos + 16])
+    index = data[pos + 16:pos + 16 + 16 * nindex]
+    store = data[pos + 16 + 16 * nindex:pos + 16 + 16 * nindex + hsize]
+    tags = {}
+    for i in range(nindex):
+        tag, typ, off, count = struct.unpack(">IIII", index[16 * i:16 * i + 16])
+        if typ == 6:  # string
+            tags[tag] = store[off:store.index(b"\0", off)].decode("utf-8", "replace")
+    return tags, pos + 16 + 16 * nindex + hsize
+
+
+def rpm_payload(path):
+    """The uncompressed cpio archive inside an RPM."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:4] != b"\xed\xab\xee\xdb":
+        raise ValueError("not an RPM: %s" % path)
+    _, pos = _header(data, 96)          # signature
+    pos = (pos + 7) & ~7                # padded to 8
+    tags, pos = _header(data, pos)      # main header
+    payload = data[pos:]
+    comp = tags.get(1125, "gzip")       # RPMTAG_PAYLOADCOMPRESSOR
+    if comp in ("xz", "lzma"):
+        return lzma.decompress(payload)
+    if comp == "gzip":
+        return gzip.decompress(payload)
+    if comp == "zstd":
+        try:
+            import zstandard  # optional
+            return zstandard.ZstdDecompressor().decompressobj().decompress(payload)
+        except ImportError:
+            r = subprocess.run(["zstd", "-dc"], input=payload, stdout=subprocess.PIPE, check=True)
+            return r.stdout
+    raise ValueError("unknown payload compression %s" % comp)
+
+
+def cpio_files(archive, wanted):
+    """Content of the regular files in a newc cpio archive whose path (with
+    or without a leading "." or "/") is in wanted: {path: bytes}."""
+    out = {}
+    pos = 0
+    while pos + 110 <= len(archive):
+        magic = archive[pos:pos + 6]
+        if magic not in (b"070701", b"070702"):
+            raise ValueError("not a newc cpio archive")
+        fields = [int(archive[pos + 6 + 8 * i:pos + 14 + 8 * i], 16) for i in range(13)]
+        mode, filesize, namesize = fields[1], fields[6], fields[11]
+        name = archive[pos + 110:pos + 110 + namesize - 1].decode("utf-8", "replace")
+        pos = (pos + 110 + namesize + 3) & ~3
+        if name == "TRAILER!!!":
+            break
+        content = archive[pos:pos + filesize]
+        pos = (pos + filesize + 3) & ~3
+        path = "/" + name.lstrip("./")
+        if path in wanted and (mode & 0o170000) == 0o100000:
+            out[path] = content
+    return out
+
+
+# ------------------------------------------------------- trying a Patch
+
+def try_patch(diff_text, files):
+    """Runs patch --dry-run on files ({path: bytes}) in a temporary folder.
+    Returns (state, output): fits, offsets or fails."""
+    with tempfile.TemporaryDirectory(prefix="pm-test-patch.") as root:
+        for path, content in files.items():
+            dest = os.path.join(root, path.lstrip("/"))
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "wb") as f:
+                f.write(content)
+        r = subprocess.run(["patch", "-p1", "-d", root, "--dry-run", "--batch", "--forward"],
+                           input=diff_text.encode(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    output = r.stdout.decode("utf-8", "replace")
+    if r.returncode != 0:
+        return "fails", output
+    if re.search(r"succeeded at \d+ (\(offset|with fuzz)", output):
+        return "offsets", output
+    return "fits", output
+
+
+def failed_hunks(output):
+    out = []
+    current = ""
+    for line in output.splitlines():
+        m = re.match(r"^(?:checking|patching) file '?([^']+)'?$", line)
+        if m:
+            current = "/" + m.group(1).lstrip("/")
+            continue
+        m = re.match(r"^Hunk #(\d+) FAILED at (\d+)", line)
+        if m:
+            out.append("%s change %s near line %s" % (current, m.group(1), m.group(2)))
+    return out
+
+
+def test_version(diff_text, paths, version, arch):
+    """Result map for one version: state (fits/offsets/fails/missing/
+    not-public/error), notes, hashes {path: sha256}."""
+    result = {"version": version, "state": "error", "notes": [], "hashes": {}}
+    try:
+        rel = Release(version, arch)
+    except NotPublic:
+        result["state"] = "not-public"
+        return result
+    except (urllib.error.URLError, OSError) as e:
+        result["notes"].append("download failed: %s" % e)
+        return result
+
+    look = list(paths)
+    if arch in ("aarch64", "x86_64"):
+        # As pm_apply's mangling: a /usr/lib/ path may be /usr/lib64/ here
+        look += [p.replace("/usr/lib/", "/usr/lib64/", 1) for p in paths if p.startswith("/usr/lib/")]
+    where = rel.find(look)
+    renames = {}
+    for p in paths:
+        alt = p.replace("/usr/lib/", "/usr/lib64/", 1)
+        if p not in where and alt != p and alt in where:
+            renames[p] = alt
+    real = [renames.get(p, p) for p in paths]
+    missing = [p for p in real if p not in where]
+
+    files = {}
+    by_rpm = {}
+    for p in real:
+        if p in where:
+            by_rpm.setdefault(where[p][1], []).append(p)
+    for url, ps in by_rpm.items():
+        try:
+            archive = rpm_payload(rel.download(url))
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            result["notes"].append("could not read %s: %s" % (url.rsplit("/", 1)[-1], e))
+            continue
+        files.update(cpio_files(archive, set(ps)))
+    for p in real:
+        if p in files:
+            result["hashes"][p] = hashlib.sha256(files[p]).hexdigest()
+        elif p not in missing:
+            missing.append(p)
+    if renames:
+        result["notes"].append("library paths as on 64-bit: " + ", ".join(sorted(renames.values())))
+
+    state, output = try_patch(rewrite_diff(diff_text, renames), files)
+    hunks = failed_hunks(output)
+    # A file the Patch creates is missing on purpose; patch tells the rest
+    result["notes"] += ["not in any package: %s" % p for p in missing]
+    result["notes"] += hunks
+    if state == "fails" and missing and not hunks:
+        state = "missing"
+    result["state"] = state
+    return result
+
+
+# ------------------------------------------------------------------ main
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("patch", help="a Patch folder (with unified_diff.patch) or a .patch file")
+    ap.add_argument("-v", "--versions", help="comma-separated Sailfish OS versions, for example 5.0.0.62,5.2.0.22; "
+                    "default: the full versions in the Patch's patch.json \"compatible\"")
+    ap.add_argument("-a", "--arch", default="aarch64", help="aarch64 (default), armv7hl or i486")
+    ap.add_argument("--json", action="store_true", help="print the results as JSON")
+    ap.add_argument("--suggest", action="store_true",
+                    help="print \"compatible\" and \"targets\" for patch.json from the versions it fits")
+    args = ap.parse_args(argv)
+
+    diff_path = args.patch
+    meta = {}
+    if os.path.isdir(args.patch):
+        diff_path = os.path.join(args.patch, "unified_diff.patch")
+        jp = os.path.join(args.patch, "patch.json")
+        if os.path.exists(jp):
+            with open(jp, encoding="utf-8") as f:
+                meta = json.load(f)
+    if not os.path.isfile(diff_path):
+        print("pm-test-patch: no %s" % diff_path, file=sys.stderr)
+        return 2
+    with open(diff_path, encoding="utf-8", errors="replace") as f:
+        diff_text = f.read()
+    paths = diff_targets(diff_text)
+    if not paths:
+        print("pm-test-patch: the diff changes no files", file=sys.stderr)
+        return 2
+
+    if args.versions:
+        versions = [v.strip() for v in args.versions.split(",") if v.strip()]
+    else:
+        versions = [v for v in meta.get("compatible", []) if isinstance(v, str) and VERSION_RE.match(v.strip())]
+    versions = sorted(set(v.strip() for v in versions if VERSION_RE.match(v.strip())), key=version_key)
+    if not versions:
+        print("pm-test-patch: give versions with --versions (patch.json has no full versions)", file=sys.stderr)
+        return 2
+    if shutil.which("patch") is None:
+        print("pm-test-patch: GNU patch is needed", file=sys.stderr)
+        return 2
+
+    results = [test_version(diff_text, paths, v, args.arch) for v in versions]
+
+    if args.json:
+        print(json.dumps(results, indent=1))
+    else:
+        words = {"fits": "fits", "offsets": "fits, with small differences", "fails": "DOESN'T FIT",
+                 "missing": "a file is missing", "not-public": "no public packages", "error": "could not try"}
+        for r in results:
+            print("%-12s %s" % (r["version"], words.get(r["state"], r["state"])))
+            for n in r["notes"]:
+                print("             %s" % n)
+
+    good = [r for r in results if r["state"] in ("fits", "offsets")]
+    if args.suggest and good:
+        newest = good[-1]
+        print(json.dumps({
+            "compatible": [r["version"] for r in good],
+            "targets": [{"file": p, "sha256": h} for p, h in sorted(newest["hashes"].items())],
+        }, indent=1))
+
+    tried = [r for r in results if r["state"] not in ("not-public", "error")]
+    if not tried:
+        return 2
+    return 0 if all(r["state"] in ("fits", "offsets") for r in tried) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,674 @@
+--- a/usr/share/lipstick-jolla-home-qt5/lockscreen/Clock.qml
++++ b/usr/share/lipstick-jolla-home-qt5/lockscreen/Clock.qml
+@@ -9,6 +9,7 @@
+ import Sailfish.Silica 1.0
+ import Sailfish.Lipstick 1.0
+ import Nemo.Time 1.0
++import Nemo.Configuration 1.0
+ import org.nemomobile.lipstick 0.1
+ import "../main"
+ 
+@@ -16,29 +17,219 @@
+     id: clock
+ 
+     property alias time: timeText.time
+-    property alias color: timeText.color
++    property color color: Theme.primaryColor
+     property bool followPeekPosition
+     property alias updatesEnabled: timeText.updatesEnabled
++    property int horizontalAlignment: 1
+     readonly property bool largeScreen: Screen.sizeCategory >= Screen.Large
+     readonly property alias weekdayFont: weekday.font
++    readonly property real baseWeekdayFontSize: largeScreen ? Theme.fontSizeLarge : Math.round(40 * Screen.widthRatio)
+ 
+-    width: Math.max(timeText.width, weekday.width, month.width)
+-    height: timeText.font.pixelSize + weekday.font.pixelSize + month.font.pixelSize + Theme.paddingMedium
++    readonly property bool showTime: timeVisibleConfig.value
++    readonly property bool showSeconds: timeShowSecondsConfig.value
++    readonly property bool showWeekday: weekdayVisibleConfig.value
++    readonly property bool showDate: dateVisibleConfig.value
++    readonly property real timeTopMargin: timeTopMarginConfig.value * Screen.widthRatio
++    readonly property real timeHorizontalOffset: timeHorizontalOffsetConfig.value * Screen.widthRatio
++    readonly property real timeLetterSpacing: timeLetterSpacingConfig.value * Screen.widthRatio
++    readonly property string timeFontFamily: timeFontFamilyConfig.value
++    readonly property real weekdayTopMargin: weekdayTopMarginConfig.value * Screen.widthRatio
++    readonly property real dateTopMargin: dateTopMarginConfig.value * Screen.widthRatio
++    readonly property real timeOpacity: timeOpacityConfig.value / 100
++    readonly property real weekdayOpacity: weekdayOpacityConfig.value / 100
++    readonly property real dateOpacity: dateOpacityConfig.value / 100
++    readonly property color timeItemColor: itemColor(timeColorModeConfig.value, timeCustomColorConfig.value, clock.color)
++    readonly property color weekdayItemColor: itemColor(weekdayColorModeConfig.value, weekdayCustomColorConfig.value, clock.color)
++    readonly property color dateItemColor: itemColor(dateColorModeConfig.value, dateCustomColorConfig.value, clock.color)
++    readonly property real timeBlockHeight: showTime
++            ? timeText.font.pixelSize + timeTopMargin
++            : 0
++    readonly property real weekdayBlockHeight: showWeekday
++            ? weekday.font.pixelSize + weekdayTopMargin + (showTime ? Theme.paddingMedium : 0)
++            : 0
++    readonly property real dateBlockHeight: showDate
++            ? month.font.pixelSize + dateTopMargin
++              + ((showTime || showWeekday) ? Theme.paddingMedium : 0)
++            : 0
++
++    function itemColor(mode, customColor, inheritedColor) {
++        if (mode === 1) {
++            return Theme.highlightColor
++        } else if (mode === 2) {
++            return customColor
++        }
++
++        return inheritedColor
++    }
++
++    ConfigurationValue {
++        id: timeVisibleConfig
++        key: "/apps/patchmanager/lockscreen_customization/clock/visible"
++        defaultValue: true
++    }
++
++    ConfigurationValue {
++        id: timeShowSecondsConfig
++        key: "/apps/patchmanager/lockscreen_customization/clock/show_seconds"
++        defaultValue: false
++    }
++
++    ConfigurationValue {
++        id: timeColorModeConfig
++        key: "/apps/patchmanager/lockscreen_customization/clock/color_mode"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: timeCustomColorConfig
++        key: "/apps/patchmanager/lockscreen_customization/clock/custom_color"
++        defaultValue: "#ffffff"
++    }
++
++    ConfigurationValue {
++        id: timeScaleConfig
++        key: "/apps/patchmanager/lockscreen_customization/clock/scale"
++        defaultValue: 100
++    }
++
++    ConfigurationValue {
++        id: timeOpacityConfig
++        key: "/apps/patchmanager/lockscreen_customization/clock/opacity"
++        defaultValue: 100
++    }
++
++    ConfigurationValue {
++        id: timeTopMarginConfig
++        key: "/apps/patchmanager/lockscreen_customization/clock/top_margin"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: timeHorizontalOffsetConfig
++        key: "/apps/patchmanager/lockscreen_customization/clock/horizontal_offset"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: timeFontFamilyConfig
++        key: "/apps/patchmanager/lockscreen_customization/clock/font_family"
++        defaultValue: ""
++    }
++
++    ConfigurationValue {
++        id: timeFontWeightConfig
++        key: "/apps/patchmanager/lockscreen_customization/clock/font_weight"
++        defaultValue: 50
++    }
++
++    ConfigurationValue {
++        id: timeLetterSpacingConfig
++        key: "/apps/patchmanager/lockscreen_customization/clock/letter_spacing"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: weekdayVisibleConfig
++        key: "/apps/patchmanager/lockscreen_customization/weekday/visible"
++        defaultValue: true
++    }
++
++    ConfigurationValue {
++        id: weekdayColorModeConfig
++        key: "/apps/patchmanager/lockscreen_customization/weekday/color_mode"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: weekdayCustomColorConfig
++        key: "/apps/patchmanager/lockscreen_customization/weekday/custom_color"
++        defaultValue: "#ffffff"
++    }
++
++    ConfigurationValue {
++        id: weekdayScaleConfig
++        key: "/apps/patchmanager/lockscreen_customization/weekday/scale"
++        defaultValue: 100
++    }
++
++    ConfigurationValue {
++        id: weekdayOpacityConfig
++        key: "/apps/patchmanager/lockscreen_customization/weekday/opacity"
++        defaultValue: 100
++    }
++
++    ConfigurationValue {
++        id: weekdayTopMarginConfig
++        key: "/apps/patchmanager/lockscreen_customization/weekday/top_margin"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: dateVisibleConfig
++        key: "/apps/patchmanager/lockscreen_customization/date/visible"
++        defaultValue: true
++    }
++
++    ConfigurationValue {
++        id: dateColorModeConfig
++        key: "/apps/patchmanager/lockscreen_customization/date/color_mode"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: dateCustomColorConfig
++        key: "/apps/patchmanager/lockscreen_customization/date/custom_color"
++        defaultValue: "#ffffff"
++    }
++
++    ConfigurationValue {
++        id: dateScaleConfig
++        key: "/apps/patchmanager/lockscreen_customization/date/scale"
++        defaultValue: 100
++    }
++
++    ConfigurationValue {
++        id: dateOpacityConfig
++        key: "/apps/patchmanager/lockscreen_customization/date/opacity"
++        defaultValue: 100
++    }
++
++    ConfigurationValue {
++        id: dateTopMarginConfig
++        key: "/apps/patchmanager/lockscreen_customization/date/top_margin"
++        defaultValue: 0
++    }
++
++    width: Math.max(showTime ? timeText.implicitWidth : 0,
++                    Math.max(showWeekday ? weekday.implicitWidth : 0,
++                             showDate ? month.implicitWidth : 0))
++    height: timeBlockHeight + weekdayBlockHeight + dateBlockHeight
+     baselineOffset: timeText.y + timeText.baselineOffset
+ 
+     ClockItem {
+         id: timeText
+ 
+-        color: Theme.primaryColor
++        color: clock.timeItemColor
++        visible: clock.showTime
++        opacity: clock.timeOpacity
++        showSeconds: clock.showSeconds
+         // Ascender of the time to the top of the clock.
+         anchors {
+             bottom: parent.top
+-            bottomMargin: -timeText.font.pixelSize
+-            horizontalCenter: parent.horizontalCenter
++            bottomMargin: -(font.pixelSize + clock.timeTopMargin)
+         }
++        x: (clock.horizontalAlignment === 0
++            ? 0
++            : (clock.horizontalAlignment === 2
++               ? parent.width - width
++               : (parent.width - width) / 2))
++           + clock.timeHorizontalOffset
+         font {
+-            pixelSize: largeScreen ? Theme.fontSizeHuge * 2.0 : Math.round(128 * Screen.widthRatio)
+-            family: Theme.fontFamilyHeading
++            pixelSize: (largeScreen ? Theme.fontSizeHuge * 2.0 : Math.round(128 * Screen.widthRatio))
++                       * (timeScaleConfig.value / 100)
++            family: clock.timeFontFamily.length > 0 ? clock.timeFontFamily : Theme.fontFamilyHeading
++            weight: timeFontWeightConfig.value
++            letterSpacing: clock.timeLetterSpacing
+         }
+     }
+ 
+@@ -50,14 +241,20 @@
+     Text {
+         id: weekday
+ 
++        visible: clock.showWeekday
++        opacity: clock.weekdayOpacity
+         anchors {
+-            horizontalCenter: parent.horizontalCenter
+-            top: timeText.baseline
+-            topMargin: Theme.paddingMedium
++            top: clock.showTime ? timeText.baseline : parent.top
++            topMargin: (clock.showTime ? Theme.paddingMedium : 0) + clock.weekdayTopMargin
+         }
+-        color: timeText.color
++        x: clock.horizontalAlignment === 0
++           ? 0
++           : (clock.horizontalAlignment === 2
++              ? parent.width - width
++              : (parent.width - width) / 2)
++        color: clock.weekdayItemColor
+         font {
+-            pixelSize: largeScreen ? Theme.fontSizeLarge : Math.round(40 * Screen.widthRatio)
++            pixelSize: clock.baseWeekdayFontSize * (weekdayScaleConfig.value / 100)
+             family: Theme.fontFamily
+         }
+         text: {
+@@ -69,14 +266,24 @@
+     Text {
+         id: month
+ 
++        visible: clock.showDate
++        opacity: clock.dateOpacity
+         anchors {
+-            horizontalCenter: parent.horizontalCenter
+-            top: weekday.baseline
+-            topMargin: Theme.paddingMedium
++            top: clock.showWeekday
++                 ? weekday.baseline
++                 : (clock.showTime ? timeText.baseline : parent.top)
++            topMargin: ((clock.showTime || clock.showWeekday) ? Theme.paddingMedium : 0)
++                       + clock.dateTopMargin
+         }
+-        color: timeText.color
++        x: clock.horizontalAlignment === 0
++           ? 0
++           : (clock.horizontalAlignment === 2
++              ? parent.width - width
++              : (parent.width - width) / 2)
++        color: clock.dateItemColor
+         font {
+-            pixelSize: largeScreen ? Theme.fontSizeExtraLarge * 1.1 : Math.round(55 * Screen.widthRatio)
++            pixelSize: (largeScreen ? Theme.fontSizeExtraLarge * 1.1 : Math.round(55 * Screen.widthRatio))
++                       * (dateScaleConfig.value / 100)
+             family: Theme.fontFamily
+         }
+ 
+--- a/usr/share/lipstick-jolla-home-qt5/lockscreen/LockItem.qml
++++ b/usr/share/lipstick-jolla-home-qt5/lockscreen/LockItem.qml
+@@ -9,6 +9,7 @@
+ 
+ import QtQuick 2.6
+ import Nemo.DBus 2.0
++import Nemo.Configuration 1.0
+ import org.nemomobile.lipstick 0.1
+ import com.jolla.lipstick 0.1
+ import Sailfish.Silica 1.0
+@@ -24,6 +25,158 @@
+     id: lockItem
+ 
+     readonly property alias indicatorSize: rightIndicator.width
++
++    readonly property real overallScale: overallScaleConfig.value / 100
++    readonly property real overallOpacity: overallOpacityConfig.value / 100
++    readonly property color overallTextColor: itemColor(overallColorModeConfig.value, overallCustomColorConfig.value, lockScreen.textColor)
++    readonly property int overallAlignment: overallAlignmentConfig.value
++    readonly property real overallVerticalOffset: overallVerticalOffsetConfig.value * Screen.widthRatio
++    readonly property real overallHorizontalOffset: overallHorizontalOffsetConfig.value * Screen.widthRatio
++    readonly property bool showWeather: weatherVisibleConfig.value
++    readonly property real weatherScale: weatherScaleConfig.value / 100
++    readonly property real weatherOpacity: weatherOpacityConfig.value / 100
++    readonly property color weatherTextColor: itemColor(weatherColorModeConfig.value, weatherCustomColorConfig.value, lockItem.overallTextColor)
++    readonly property real weatherTopMargin: weatherTopMarginConfig.value * Screen.widthRatio
++    readonly property bool showEmergency: emergencyVisibleConfig.value
++    readonly property string emergencyText: emergencyTextConfig.value
++    readonly property real emergencyScale: emergencyScaleConfig.value / 100
++    readonly property real emergencyOpacity: emergencyOpacityConfig.value / 100
++    readonly property color emergencyTextColor: itemColor(emergencyColorModeConfig.value, emergencyCustomColorConfig.value, lockItem.overallTextColor)
++    readonly property int emergencyAlignment: emergencyAlignmentConfig.value
++    readonly property real emergencyHorizontalOffset: emergencyHorizontalOffsetConfig.value * Screen.widthRatio
++    readonly property real emergencyVerticalOffset: emergencyVerticalOffsetConfig.value * Screen.widthRatio
++
++    ConfigurationValue {
++        id: overallScaleConfig
++        key: "/apps/patchmanager/lockscreen_customization/overall/scale"
++        defaultValue: 100
++    }
++
++    ConfigurationValue {
++        id: overallOpacityConfig
++        key: "/apps/patchmanager/lockscreen_customization/overall/opacity"
++        defaultValue: 100
++    }
++
++    ConfigurationValue {
++        id: overallColorModeConfig
++        key: "/apps/patchmanager/lockscreen_customization/overall/color_mode"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: overallCustomColorConfig
++        key: "/apps/patchmanager/lockscreen_customization/overall/custom_color"
++        defaultValue: "#ffffff"
++    }
++
++    ConfigurationValue {
++        id: overallAlignmentConfig
++        key: "/apps/patchmanager/lockscreen_customization/overall/alignment"
++        defaultValue: 1
++    }
++
++    ConfigurationValue {
++        id: overallVerticalOffsetConfig
++        key: "/apps/patchmanager/lockscreen_customization/overall/vertical_offset"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: overallHorizontalOffsetConfig
++        key: "/apps/patchmanager/lockscreen_customization/overall/horizontal_offset"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: weatherVisibleConfig
++        key: "/apps/patchmanager/lockscreen_customization/weather/visible"
++        defaultValue: true
++    }
++
++    ConfigurationValue {
++        id: weatherScaleConfig
++        key: "/apps/patchmanager/lockscreen_customization/weather/scale"
++        defaultValue: 100
++    }
++
++    ConfigurationValue {
++        id: weatherOpacityConfig
++        key: "/apps/patchmanager/lockscreen_customization/weather/opacity"
++        defaultValue: 100
++    }
++
++    ConfigurationValue {
++        id: weatherColorModeConfig
++        key: "/apps/patchmanager/lockscreen_customization/weather/color_mode"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: weatherCustomColorConfig
++        key: "/apps/patchmanager/lockscreen_customization/weather/custom_color"
++        defaultValue: "#ffffff"
++    }
++
++    ConfigurationValue {
++        id: weatherTopMarginConfig
++        key: "/apps/patchmanager/lockscreen_customization/weather/top_margin"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: emergencyVisibleConfig
++        key: "/apps/patchmanager/lockscreen_customization/emergency/visible"
++        defaultValue: false
++    }
++
++    ConfigurationValue {
++        id: emergencyTextConfig
++        key: "/apps/patchmanager/lockscreen_customization/emergency/text"
++        defaultValue: ""
++    }
++
++    ConfigurationValue {
++        id: emergencyScaleConfig
++        key: "/apps/patchmanager/lockscreen_customization/emergency/scale"
++        defaultValue: 100
++    }
++
++    ConfigurationValue {
++        id: emergencyOpacityConfig
++        key: "/apps/patchmanager/lockscreen_customization/emergency/opacity"
++        defaultValue: 100
++    }
++
++    ConfigurationValue {
++        id: emergencyColorModeConfig
++        key: "/apps/patchmanager/lockscreen_customization/emergency/color_mode"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: emergencyCustomColorConfig
++        key: "/apps/patchmanager/lockscreen_customization/emergency/custom_color"
++        defaultValue: "#ffffff"
++    }
++
++    ConfigurationValue {
++        id: emergencyAlignmentConfig
++        key: "/apps/patchmanager/lockscreen_customization/emergency/alignment"
++        defaultValue: 1
++    }
++
++    ConfigurationValue {
++        id: emergencyHorizontalOffsetConfig
++        key: "/apps/patchmanager/lockscreen_customization/emergency/horizontal_offset"
++        defaultValue: 0
++    }
++
++    ConfigurationValue {
++        id: emergencyVerticalOffsetConfig
++        key: "/apps/patchmanager/lockscreen_customization/emergency/vertical_offset"
++        defaultValue: 0
++    }
+     property bool allowAnimations
+     property alias clock: clock
+     property alias mpris: mpris
+@@ -36,6 +189,16 @@
+ 
+     readonly property real verticalOffset: contentTopMargin / 2
+ 
++    function itemColor(mode, customColor, inheritedColor) {
++        if (mode === 1) {
++            return Theme.highlightColor
++        } else if (mode === 2) {
++            return customColor
++        }
++
++        return inheritedColor
++    }
++
+     function reset() {
+         // Hide lock items and reset states.
+         if (!Lipstick.compositor.notificationOverviewLayer.hasNotifications) {
+@@ -134,14 +297,32 @@
+         property int screenY: lockItem.contentTopMargin - clock.offset
+                               + (clock.cannotCenter ? Theme.paddingLarge
+                                                     : (lockItem.height - lockItem.contentTopMargin - height) / 2)
+-        x: twoColumnMode ? screenY : (lockItem.width - width) / 2
+-        y: twoColumnMode ? ((Screen.width - height) / 2)
+-                         : screenY
+-        width: Math.max(clock.width, weatherIndicator.width)
+-        height: clock.height + weatherIndicator.height
++        x: {
++            if (twoColumnMode) {
++                return screenY
++            }
+ 
+-        opacity: Math.min(clock.transitionOpacity, clock.unlockOpacity)
++            if (lockItem.overallAlignment === 0) {
++                return width * (lockItem.overallScale - 1) / 2 + lockItem.overallHorizontalOffset
++            } else if (lockItem.overallAlignment === 2) {
++                return lockItem.width - width * (1 + lockItem.overallScale) / 2
++                       + lockItem.overallHorizontalOffset
++            }
+ 
++            return (lockItem.width - width) / 2 + lockItem.overallHorizontalOffset
++        }
++        y: (twoColumnMode ? ((Screen.width - height) / 2) : screenY)
++           + lockItem.overallVerticalOffset
++        width: Math.max(clock.width, lockItem.showWeather ? weatherIndicator.width * lockItem.weatherScale : 0)
++        height: clock.height
++                + (lockItem.showWeather
++                   ? lockItem.weatherTopMargin + weatherIndicator.height * lockItem.weatherScale
++                   : 0)
++        scale: lockItem.overallScale
++        transformOrigin: Item.Center
++
++        opacity: Math.min(clock.transitionOpacity, clock.unlockOpacity) * lockItem.overallOpacity
++
+         Clock {
+             id: clock
+ 
+@@ -222,9 +403,14 @@
+                 easing.type: Easing.InOutQuad
+             }
+ 
+-            anchors.horizontalCenter: parent.horizontalCenter
++            x: lockItem.overallAlignment === 0
++               ? 0
++               : (lockItem.overallAlignment === 2
++                  ? parent.width - width
++                  : (parent.width - width) / 2)
++            horizontalAlignment: lockItem.overallAlignment
+ 
+-            color: lockScreen.textColor
++            color: lockItem.overallTextColor
+             updatesEnabled: visible
+         }
+ 
+@@ -233,10 +419,25 @@
+ 
+             anchors {
+                 top: clock.bottom
+-                horizontalCenter: clock.horizontalCenter
++                topMargin: lockItem.weatherTopMargin
++                left: lockItem.overallAlignment === 0 ? parent.left : undefined
++                right: lockItem.overallAlignment === 2 ? parent.right : undefined
++                horizontalCenter: lockItem.overallAlignment === 1 ? parent.horizontalCenter : undefined
+             }
+-            temperatureFontPixelSize: clock.weekdayFont.pixelSize
+-            active: visible
++            temperatureFontPixelSize: clock.baseWeekdayFontSize
++            active: visible && lockItem.showWeather
++            visible: lockItem.showWeather
++            opacity: lockItem.weatherOpacity
++            scale: lockItem.weatherScale
++            transformOrigin: lockItem.overallAlignment === 0
++                             ? Item.TopLeft
++                             : (lockItem.overallAlignment === 2 ? Item.TopRight : Item.Top)
++
++            onItemChanged: {
++                if (item) {
++                    item.color = Qt.binding(function() { return lockItem.weatherTextColor })
++                }
++            }
+         }
+     }
+ 
+@@ -335,6 +536,39 @@
+                 }
+             }
+ 
++            Item {
++                id: emergencyContainer
++
++                width: parent.width
++                visible: lockItem.showEmergency && lockItem.emergencyText.length > 0
++                height: visible
++                        ? emergencyLabel.implicitHeight + Math.max(0, lockItem.emergencyVerticalOffset)
++                        : 0
++
++                Label {
++                    id: emergencyLabel
++
++                    x: lockItem.emergencyHorizontalOffset
++                    width: parent.width
++                    text: lockItem.emergencyText
++                    color: lockItem.emergencyTextColor
++                    opacity: lockItem.emergencyOpacity
++                    horizontalAlignment: lockItem.emergencyAlignment === 0
++                                         ? Text.AlignLeft
++                                         : (lockItem.emergencyAlignment === 2
++                                            ? Text.AlignRight
++                                            : Text.AlignHCenter)
++                    leftPadding: Theme.horizontalPageMargin
++                    rightPadding: Theme.horizontalPageMargin
++                    wrapMode: Text.Wrap
++                    font {
++                        pixelSize: Theme.fontSizeSmall * lockItem.emergencyScale
++                        family: Theme.fontFamily
++                    }
++                    transform: Translate { y: lockItem.emergencyVerticalOffset }
++                }
++            }
++
+             Row {
+                 id: cellInfoContainer
+ 
+--- a/usr/lib64/qt5/qml/Sailfish/Lipstick/ClockItem.qml
++++ b/usr/lib64/qt5/qml/Sailfish/Lipstick/ClockItem.qml
+@@ -16,19 +16,29 @@
+ 
+     property alias time: wallClock.time
+     property bool updatesEnabled
++    property bool showSeconds
+ 
+     function forceUpdate() {
+         wallClock.allowEnabled = false
+         wallClock.allowEnabled = true
+     }
+ 
++    function secondsSuffix() {
++        if (!showSeconds) {
++            return ""
++        }
++
++        var seconds = time.getSeconds()
++        return ":" + (seconds < 10 ? "0" : "") + seconds.toLocaleString()
++    }
++
+     // Glyphs larger than 100 or so look poorly in the default rendering mode
+     renderType: font.pixelSize > 100 ? Text.NativeRendering : Text.QtRendering
+ 
+     font { pixelSize: Theme.fontSizeHuge * 1.5; family: Theme.fontFamilyHeading }
+     text: {
+         if (timeFormatConfig.value === "24") {
+-            return Format.formatDate(time, Format.TimeValueTwentyFourHours)
++            return Format.formatDate(time, Format.TimeValueTwentyFourHours) + secondsSuffix()
+         } else {
+             // this is retarded, yay for qt and js time formatting options
+             var hours = time.getHours()
+@@ -69,7 +79,7 @@
+                 result = result.replace("m", minutes.toLocaleString())
+             }
+ 
+-            return result
++            return result + secondsSuffix()
+         }
+     }
+ 
+@@ -85,6 +95,6 @@
+         property bool allowEnabled: true
+ 
+         enabled: allowEnabled && timeText.updatesEnabled
+-        updateFrequency: WallClock.Minute
++        updateFrequency: timeText.showSeconds ? WallClock.Second : WallClock.Minute
+     }
+ }
+--- a/usr/lib64/qt5/qml/Sailfish/Weather/WeatherIndicator.qml
++++ b/usr/lib64/qt5/qml/Sailfish/Weather/WeatherIndicator.qml
+@@ -14,6 +14,7 @@
+     property alias autoRefresh: savedWeathersModel.autoRefresh
+     property alias active: weatherModel.active
+     property alias temperatureFont: temperatureLabel.font
++    property color color: Theme.primaryColor
+ 
+     anchors.horizontalCenter: parent.horizontalCenter
+     height: image.height
+@@ -37,7 +38,7 @@
+ 
+         anchors.verticalCenter: image.verticalCenter
+         text: weather ? TemperatureConverter.format(weather.temperature) : ""
+-        color: Theme.primaryColor
++        color: root.color
+         font {
+             pixelSize: Theme.fontSizeExtraLarge
+             family: Theme.fontFamilyHeading

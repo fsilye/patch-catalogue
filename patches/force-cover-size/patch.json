@@ -1,0 +1,43 @@
+{
+  "name": "Force Cover size",
+  "description": "Choose large, small or automatic cover size in the app switcher, and keep the status bar on top. Settings: Settings > Look and feel > Application switcher. Ported to Sailfish OS 5.3 for Patch Catalogue.",
+  "category": "homescreen",
+  "infos": {
+    "maintainer": "Frank Paul Silye (port)"
+  },
+  "compatible": [
+    "5.3.0.15"
+  ],
+  "compatibleRange": ">=5.3 <5.4",
+  "targets": [
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/layers/EventsLayer.qml",
+      "sha256": "8e18696d51003e956d5e32a6d5bd9549920bb6cc41850d0ef0c480a74c07c42d"
+    },
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/layers/HomeLayer.qml",
+      "sha256": "2b55aaeee672d33e88a2b91e85b7f12b65a9e6709fb4c06cc9716af53581b933"
+    },
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/layers/SwitcherLayer.qml",
+      "sha256": "f35330ba2504061d312b7fd7ab6ed44b97cfef918328edb77db7050418459e3f"
+    },
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/statusarea/StatusBar.qml",
+      "sha256": "0e0803d7ffe6f023171ae3552c722123e52ae02b23e89b6255bc5b099ad70971"
+    },
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/switcher/Switcher.qml",
+      "sha256": "7a9c4355f091fe48dea9a9bfb169f72711d81527c166cffa59d70a82ff11bda1"
+    }
+  ],
+  "catalogue": {
+    "id": "force-cover-size",
+    "version": "1.4.0",
+    "licence": "GPL-2.0-or-later",
+    "authors": [
+      "Eugenio Paolantonio (g7)"
+    ],
+    "upstream": "https://github.com/g7/sailfishos-patch-force-largecovers"
+  }
+}

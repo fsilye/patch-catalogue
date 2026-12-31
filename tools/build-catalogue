@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026, Frank Paul Silye
+# SPDX-License-Identifier: BSD-3-Clause
+"""Build the published catalogue from patches/.
+
+    build-catalogue [--results DIR] [--base-url URL] OUT_DIR
+
+For each folder in patches/ this makes OUT_DIR/zips/<id>-<version>.zip
+(the files the Patch needs on the phone, with its LICENSE), copies its
+screenshots to OUT_DIR/screenshots/<id>/, and writes OUT_DIR/catalogue.json.
+
+--results DIR reads DIR/<id>.json, the output of
+"pm-test-patch --json", and lists for each version whether it fit.
+
+The zips are built the same way each time (fixed dates and order), so a
+Patch that did not change gives the same zip.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+PATCHES = os.path.join(ROOT, "patches")
+REPO_URL = "https://github.com/fsilye/patch-catalogue"
+
+# Kept out of the zip: sources of the translations and the screenshots,
+# which the catalogue serves on their own.
+NOT_IN_ZIP = {"ts", "screenshots", "README.md"}
+ZIP_DATE = (2026, 1, 1, 0, 0, 0)
+
+
+def last_change(path):
+    """ISO date of the last commit that touched path, or now."""
+    try:
+        out = subprocess.run(["git", "-C", ROOT, "log", "-1", "--format=%cI", "--", path],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        if out:
+            return out
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
+
+
+def zip_files(folder):
+    """Relative paths of the files that go into the zip, sorted."""
+    files = []
+    for dirpath, dirnames, filenames in os.walk(folder):
+        rel_dir = os.path.relpath(dirpath, folder)
+        if rel_dir == ".":
+            dirnames[:] = [d for d in dirnames if d not in NOT_IN_ZIP]
+        for name in filenames:
+            rel = os.path.normpath(os.path.join(rel_dir, name))
+            if rel not in NOT_IN_ZIP:
+                files.append(rel)
+    return sorted(files)
+
+
+def make_zip(folder, dest):
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+        for rel in zip_files(folder):
+            info = zipfile.ZipInfo(rel.replace(os.sep, "/"), ZIP_DATE)
+            info.external_attr = 0o644 << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            with open(os.path.join(folder, rel), "rb") as f:
+                z.writestr(info, f.read())
+
+
+def tested(results_dir, pid):
+    if not results_dir:
+        return {}
+    path = os.path.join(results_dir, pid + ".json")
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        results = json.load(f)
+    return {r["version"]: r["state"] for r in results}
+
+
+def build(out, results_dir, base_url):
+    os.makedirs(os.path.join(out, "zips"), exist_ok=True)
+    projects = []
+    for pid in sorted(os.listdir(PATCHES)):
+        folder = os.path.join(PATCHES, pid)
+        meta_path = os.path.join(folder, "patch.json")
+        if not os.path.isfile(meta_path):
+            continue
+        with open(meta_path) as f:
+            meta = json.load(f)
+        cat = meta.get("catalogue", {})
+        if cat.get("id") != pid:
+            raise SystemExit("%s: catalogue.id must be %r" % (meta_path, pid))
+        version = cat["version"]
+        zip_name = "%s-%s.zip" % (pid, version)
+        make_zip(folder, os.path.join(out, "zips", zip_name))
+
+        shots = []
+        shot_dir = os.path.join(folder, "screenshots")
+        if os.path.isdir(shot_dir):
+            dest = os.path.join(out, "screenshots", pid)
+            os.makedirs(dest, exist_ok=True)
+            for name in sorted(os.listdir(shot_dir)):
+                shutil.copyfile(os.path.join(shot_dir, name), os.path.join(dest, name))
+                shots.append({"screenshot": "screenshots/%s/%s" % (pid, name)})
+
+        url = lambda rel: (base_url.rstrip("/") + "/" + rel) if base_url else rel
+        projects.append({
+            "name": pid,
+            "display_name": meta["name"],
+            "description": meta["description"],
+            "category": meta.get("category", "other"),
+            "author": meta.get("infos", {}).get("maintainer", ""),
+            "authors": cat.get("authors", []),
+            "licence": cat.get("licence", ""),
+            "sources": "%s/tree/main/patches/%s" % (REPO_URL, pid),
+            "upstream": cat.get("upstream"),
+            "screenshots": [{"screenshot": url(s["screenshot"])} for s in shots],
+            "files": [{
+                "project": pid,
+                "version": version,
+                "compatible": meta.get("compatible", []),
+                "compatibleRange": meta.get("compatibleRange"),
+                "document": url("zips/" + zip_name),
+                "uploaded": last_change(folder),
+                "tested": tested(results_dir, pid),
+            }],
+        })
+
+    catalogue = {
+        "catalogue": "Patch Catalogue",
+        "format": 1,
+        "home": REPO_URL,
+        "projects": projects,
+    }
+    with open(os.path.join(out, "catalogue.json"), "w") as f:
+        json.dump(catalogue, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+    return projects
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Build catalogue.json and the zips from patches/.")
+    ap.add_argument("out", help="folder to write the catalogue to")
+    ap.add_argument("--results", help="folder with <id>.json from pm-test-patch --json")
+    ap.add_argument("--base-url", default="", help="make document and screenshot links absolute")
+    args = ap.parse_args(argv)
+    projects = build(args.out, args.results, args.base_url)
+    for p in projects:
+        print("%-24s %s" % (p["name"], p["files"][0]["version"]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

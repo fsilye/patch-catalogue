@@ -1,0 +1,69 @@
+# Tries every Patch on the public Sailfish OS packages, builds the zips and
+# catalogue.json, and puts them on GitHub Pages.
+# Settings > Pages > Source must be "GitHub Actions".
+name: Test and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # dates in catalogue.json come from git log
+
+      - name: Cache Jolla package indexes
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pm-test-patch
+          key: pm-test-patch-${{ hashFiles('patches/*/unified_diff.patch') }}
+          restore-keys: pm-test-patch-
+
+      - name: Try each Patch on Sailfish OS 5.3.0.15
+        run: |
+          mkdir -p results
+          status=0
+          for dir in patches/*/; do
+            id=$(basename "$dir")
+            echo "::group::$id"
+            python3 tools/pm-test-patch -v 5.3.0.15 "$dir"
+            python3 tools/pm-test-patch -v 5.3.0.15 --json "$dir" > "results/$id.json" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+      - name: Try the home screen Patches together
+        run: |
+          # Launcher Combined, Force Cover size and Launcher Search List change
+          # files of the same package: they must also fit one after the other.
+          python3 tools/check-stack -v 5.3.0.15 launcher-combined force-cover-size launcher-search-list
+
+      - name: Build the catalogue
+        run: python3 tools/build-catalogue --results results site
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: site
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
