@@ -1,6 +1,6 @@
 {
   "name": "Launcher Search List",
-  "description": "Shows the app drawer as a sorted list with a search field and a row of pinned apps (long-press an app to pin it). Large and extra large rows and bold text for easier reading; settings in Patches. Uses the home view of Sailfish OS 5.3, so turning it off always brings the grid back. Written anew for Patch Catalogue.",
+  "description": "Shows the app drawer as a sorted list with a search field and a row of pinned apps. Settings page in Patches: pin, unpin and order apps, up to 7 pinned, search options, large rows and bold text. Uses the home view of Sailfish OS 5.3, so turning it off always brings the grid back. Written anew for Patch Catalogue.",
   "category": "homescreen",
   "infos": {
     "maintainer": "Frank Paul Silye"
@@ -17,7 +17,7 @@
   ],
   "catalogue": {
     "id": "launcher-search-list",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "licence": "GPL-3.0-or-later",
     "authors": [
       "Frank Paul Silye"

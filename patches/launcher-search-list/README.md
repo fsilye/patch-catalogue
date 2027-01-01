@@ -20,6 +20,13 @@ a grid" at the end of the list opens the normal grid.
 
 ## Changes
 
+- **0.3.0:** a new settings page after the Patch Catalogue mockup
+  ("Launcher Search List · B: settings"): the pinned apps with icon and
+  name, unpin with ×, Move up / Move down in the long-press menu, "+ Pin an
+  app" (a list of all apps, read from `/usr/share/applications`), Most
+  pinned apps 5 / 6 / 7, the three search switches, the Easy to read
+  settings, and a preview of the bottom row. In the home view the pinned
+  icons now get smaller when 6 or 7 do not fit at the normal size.
 - **0.2.0:** large and extra large rows, bold text, a settings page in
   Patches. Fixes 0.1.0, which did not load on the phone: it used
   `keyNavigationEnabled`, which Qt 5.6 on Sailfish OS does not have, so the

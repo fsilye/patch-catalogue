@@ -8,7 +8,7 @@ Patchmanager Web Catalog on OpenRepos.
 |---|---|---|---|
 | [Launcher Combined](patches/launcher-combined) | 1.9.0 | WTFPL | carmenfdezb, CODeRUS; port to 5.3 |
 | [Force Cover size](patches/force-cover-size) | 1.5.0 | GPL-2.0-or-later | g7; port to 5.3 |
-| [Launcher Search List](patches/launcher-search-list) | 0.2.0 | GPL-3.0-or-later | written for this catalogue |
+| [Launcher Search List](patches/launcher-search-list) | 0.3.0 | GPL-3.0-or-later | written for this catalogue |
 | [Custom Lockscreen](patches/custom-lockscreen) | 0.2.1 | GPL-3.0-only | staple; easy to read presets added |
 | [Solid Home Backgrounds](patches/solid-home-backgrounds) | 0.1.0 | GPL-3.0-or-later | written for this catalogue |
 | [Easy Keys](patches/easy-keys) | 0.1.0 | GPL-3.0-or-later | written for this catalogue |
