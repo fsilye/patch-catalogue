@@ -226,7 +226,7 @@ Page {
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fontSizeExtraSmall
                 color: Theme.secondaryColor
-                text: "The same settings are also in Settings > Look and feel > Application switcher."
+                text: "With the package patch-catalogue-settings the same settings are also in Settings > Look and feel > Application switcher."
             }
         }
     }
