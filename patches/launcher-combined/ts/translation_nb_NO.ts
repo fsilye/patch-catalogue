@@ -95,5 +95,73 @@
         <source>Apply changes in AppGrid Settings</source>
         <translation>Ta I bruk endringer i Apprutenett-innstillinger</translation>
     </message>
+    <message>
+        <source>A folder shows its first four apps</source>
+        <translation>En mappe viser de fire første appene</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Ta i bruk</translation>
+    </message>
+    <message>
+        <source>App names</source>
+        <translation>Appnavn</translation>
+    </message>
+    <message>
+        <source>Apps in folder icons</source>
+        <translation>Apper i mappeikoner</translation>
+    </message>
+    <message>
+        <source>&quot;Change font size&quot; is on in More settings: app names change size with the icons.</source>
+        <translation>«Endre skriftstørrelse» er på i Flere innstillinger: appnavnene endrer størrelse med ikonene.</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>Kolonner</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>Rutenett</translation>
+    </message>
+    <message>
+        <source>Home screen grid</source>
+        <translation>Rutenett på startskjermen</translation>
+    </message>
+    <message>
+        <source>Icons</source>
+        <translation>Ikoner</translation>
+    </message>
+    <message>
+        <source>Icon size</source>
+        <translation>Ikonstørrelse</translation>
+    </message>
+    <message>
+        <source>More settings</source>
+        <translation>Flere innstillinger</translation>
+    </message>
+    <message>
+        <source>Preview: %1 × %2, as on the home screen now.</source>
+        <translation>Forhåndsvisning: %1 × %2, slik startskjermen er nå.</translation>
+    </message>
+    <message>
+        <source>Preview: %1 × %2. Tap Apply to use it on the home screen.</source>
+        <translation>Forhåndsvisning: %1 × %2. Trykk Ta i bruk for å bruke det på startskjermen.</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Tilbakestill</translation>
+    </message>
+    <message>
+        <source>Rows</source>
+        <translation>Rader</translation>
+    </message>
+    <message>
+        <source>Show the name under each icon</source>
+        <translation>Vis navnet under hvert ikon</translation>
+    </message>
+    <message>
+        <source>The icon size was set in More settings (%1 %).</source>
+        <translation>Ikonstørrelsen er valgt i Flere innstillinger (%1 %).</translation>
+    </message>
 </context>
 </TS>

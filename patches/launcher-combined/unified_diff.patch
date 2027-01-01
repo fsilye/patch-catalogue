@@ -376,7 +376,7 @@
 +}
 --- /dev/null
 +++ b/usr/share/lipstick-jolla-home-qt5/launcher/FolderIconLoader.qml
-@@ -0,0 +1,128 @@
+@@ -0,0 +1,135 @@
 +import QtQuick 2.0
 +import org.nemomobile.lipstick 0.1
 +import Sailfish.Silica 1.0
@@ -397,6 +397,13 @@
 +
 +    property int index: parseInt(icon.substr(-2, 2)) - 1
 +    property bool isFolder: folder.type == LauncherModel.Folder
++    // 1.9: show the first four apps also in folders with a normal folder icon
++    property bool previewAll: false
++    readonly property int previewIndex: !isFolder ? -1
++                                        : (index > 15 && index < 16 + extraFolderIconPool.length) ? index - 16
++                                        : (previewAll && folder.itemCount > 0) ? 0
++                                        : -1
++    readonly property bool showsPreview: previewIndex >= 0
 +
 +    Item {
 +       anchors.centerIn: parent
@@ -404,12 +411,12 @@
 +       height: root.size * 1.5
 +
 +       layer.effect: pressEffectComponent
-+       layer.enabled: root.isFolder && root.index > 15 && root.pressed
++       layer.enabled: root.showsPreview && root.pressed
 +
 +       Loader {
 +           id: loader
 +           anchors.centerIn: parent
-+           sourceComponent: !isFolder || index < 16 ? defaultFolderIcon : extraFolderIconPool[index - 16]
++           sourceComponent: showsPreview ? extraFolderIconPool[previewIndex] : defaultFolderIcon
 +       }
 +    }
 +
@@ -967,7 +974,7 @@
                                  pressed: folderIcon.pressed && folderIcon.containsMouse
 --- a/usr/share/lipstick-jolla-home-qt5/launcher/LauncherGrid.qml
 +++ b/usr/share/lipstick-jolla-home-qt5/launcher/LauncherGrid.qml
-@@ -19,6 +19,44 @@
+@@ -19,6 +19,46 @@
  
  IconGridViewBase {
      id: gridview
@@ -983,6 +990,8 @@
 +        property bool zoomIcons: false
 +        property bool zoomFonts: false
 +        property real zoomValue: 1.0
++        property bool labelsVisible: true    // 1.9: app names under the icons
++        property bool folderPreviews: false  // 1.9: every folder shows its first apps
 +    }
 + 
 +    property bool isPortrait: launcherPager.height > launcherPager.width
@@ -1012,7 +1021,7 @@
  
      property bool launcherEditMode: removeApplicationEnabled
      property var launcherModel: model
-@@ -30,6 +68,9 @@
+@@ -30,6 +70,9 @@
              forceActiveFocus()
          }
      }
@@ -1022,7 +1031,7 @@
      property alias reorderItem: gridManager.reorderItem
      property alias gridManager: gridManager
      property bool canUninstall: AccessControl.hasGroup(AccessControl.RealUid, "sailfish-system")
-@@ -60,6 +101,13 @@
+@@ -60,6 +103,13 @@
      readonly property bool rollNames: featurePhoneAppearance.value || Screen.sizeCategory <= Screen.Small
  
      signal itemLaunched
@@ -1036,7 +1045,7 @@
  
      function categoryQsTrIds() {
          //% "AudioVideo"
-@@ -95,15 +143,7 @@
+@@ -95,15 +145,7 @@
              // should never happen
              openedChildFolder.close()
          }
@@ -1053,7 +1062,7 @@
      }
  
      function setEditMode(enabled) {
-@@ -519,8 +559,7 @@
+@@ -519,8 +561,7 @@
          }
  
          onReleased: {
@@ -1063,7 +1072,7 @@
                  var parentFolderIndex = launcherModel.parentFolder.indexOf(launcherModel)
                  launcherModel.parentFolder.moveToFolder(model.object, launcherModel.parentFolder,
                                                          parentFolderIndex + 1)
-@@ -608,7 +647,7 @@
+@@ -608,25 +649,28 @@
                                launcherClockConfig.launcher_highlight_opacity)
          }
  
@@ -1072,11 +1081,13 @@
              id: launcherIcon
  
              anchors {
-@@ -616,17 +655,19 @@
-                 verticalCenterOffset: Math.floor(-launcherText.height / 2)
+                 centerIn: parent
+-                verticalCenterOffset: Math.floor(-launcherText.height / 2)
++                verticalCenterOffset: launcherGridSettings.labelsVisible ? Math.floor(-launcherText.height / 2) : 0
              }
              icon: model.object.iconId
 +            folder: model.object
++            previewAll: launcherGridSettings.folderPreviews
              pressed: down
              opacity: isUpdating && folderItemCount == 0 ? Theme.opacityFaint
                                                          : wrapper.itemOpacity
@@ -1090,11 +1101,20 @@
                  color: Theme.lightPrimaryColor
                  anchors.centerIn: parent
 -                visible: !isUpdating || model.object.updatingProgress < 0 || model.object.updatingProgress > 100
-+                visible: launcherIcon.index < 16 && (!launcherEditMode || isFolder || launcherGridSettings.editLabelVisible)
++                visible: !launcherIcon.showsPreview && (!launcherEditMode || isFolder || launcherGridSettings.editLabelVisible)
                  opacity: reorderItem && folderItemCount >= 99 ? Theme.opacityLow : 1.0
              }
          }
-@@ -688,7 +729,7 @@
+@@ -650,7 +694,7 @@
+             height: launcherText.height
+             clip: launcherText.rolling
+             opacity: wrapper.itemOpacity
+-            visible: !launcherEditMode || isFolder
++            visible: (!launcherEditMode || isFolder) && launcherGridSettings.labelsVisible
+ 
+             layer.enabled: launcherText.rolling
+             layer.effect: ShaderEffect {
+@@ -688,7 +732,7 @@
                  truncationMode: rolling ? TruncationMode.None : TruncationMode.Fade
  
                  color: down ? Theme.highlightColor : Theme.primaryColor
@@ -1103,7 +1123,7 @@
                  text: object.title.replace(/\n|\r/g, " ")
                  textFormat: Text.PlainText
              }
-@@ -728,7 +769,7 @@
+@@ -728,7 +772,7 @@
                              && AppControl.isUninstallable(object.filePath)
                              && !object.isUpdating
                              && (!isAndroidApp || appsupportPolicy.value)

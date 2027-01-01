@@ -1,6 +1,6 @@
 {
   "name": "Launcher Combined",
-  "description": "Changes the size of the app grid (columns, rows, icon and text size) and adds folder icons that show the apps inside. Ported to Sailfish OS 5.3 for Patch Catalogue.",
+  "description": "Changes the size of the app grid (columns, rows, icon and text size) and adds folder icons that show the apps inside. New settings page with a live preview, app names on or off, and every folder showing its first apps. Ported to Sailfish OS 5.3 for Patch Catalogue.",
   "category": "homescreen",
   "infos": {
     "maintainer": "Frank Paul Silye (port)"
@@ -37,7 +37,7 @@
   ],
   "catalogue": {
     "id": "launcher-combined",
-    "version": "1.8.0",
+    "version": "1.9.0",
     "licence": "WTFPL",
     "authors": [
       "Carmen Fdez. B. (carmenfdezb)",
