@@ -49,6 +49,8 @@ tools/check-stack -v 5.3.0.15 launcher-combined force-cover-size launcher-search
 tools/build-catalogue /tmp/site                  # what will be published
 ```
 
-Raise `catalogue.version` in `patch.json` with every change. Never commit
+Raise `catalogue.version` in `patch.json` with every change (the build also
+writes it as the top-level `"version"` in the zip, so Patches can see which
+version is installed). Never commit
 files taken from Jolla's packages or from a phone; the diffs are enough.
 See [docs/PORTING.md](docs/PORTING.md).

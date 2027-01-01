@@ -62,12 +62,27 @@ def zip_files(folder):
     return sorted(files)
 
 
-def make_zip(folder, dest):
+def zip_meta(meta):
+    """patch.json as it goes into the zip: with a top-level "version".
+
+    Patches (and Patchmanager) read the installed version from the top-level
+    "version" key and fall back to "0.0.0". Without it the catalogue page
+    never shows the installed version as installed ("Tap to install").
+    """
+    meta = dict(meta)
+    meta["version"] = meta["catalogue"]["version"]
+    return (json.dumps(meta, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+
+
+def make_zip(folder, dest, meta):
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
         for rel in zip_files(folder):
             info = zipfile.ZipInfo(rel.replace(os.sep, "/"), ZIP_DATE)
             info.external_attr = 0o644 << 16
             info.compress_type = zipfile.ZIP_DEFLATED
+            if rel == "patch.json":
+                z.writestr(info, zip_meta(meta))
+                continue
             with open(os.path.join(folder, rel), "rb") as f:
                 z.writestr(info, f.read())
 
@@ -98,7 +113,7 @@ def build(out, results_dir, base_url):
             raise SystemExit("%s: catalogue.id must be %r" % (meta_path, pid))
         version = cat["version"]
         zip_name = "%s-%s.zip" % (pid, version)
-        make_zip(folder, os.path.join(out, "zips", zip_name))
+        make_zip(folder, os.path.join(out, "zips", zip_name), meta)
 
         shots = []
         shot_dir = os.path.join(folder, "screenshots")
