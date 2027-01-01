@@ -12,7 +12,7 @@
              Connections {
 --- /dev/null
 +++ b/usr/share/lipstick-jolla-home-qt5/launcher/SearchListHomeView.qml
-@@ -0,0 +1,311 @@
+@@ -0,0 +1,324 @@
 +// SPDX-FileCopyrightText: 2026 Frank Paul Silye
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +//
@@ -71,7 +71,15 @@
 +        property bool showPinned: true
 +        property int maxPinned: 5
 +        property string pinned: "[]"   // JSON list of .desktop file paths
++        property int rowSize: 0        // 0 normal, 1 large, 2 extra large
++        property bool boldText: false
 +    }
++
++    // Row, icon and text size for the rowSize setting
++    readonly property int rowSize: Math.max(0, Math.min(2, settings.rowSize))
++    readonly property real rowHeight: [Theme.itemSizeMedium, Theme.itemSizeExtraLarge, Theme.itemSizeHuge][rowSize]
++    readonly property real rowIconSize: [Theme.iconSizeMedium, Theme.iconSizeLarge, Theme.iconSizeExtraLarge][rowSize]
++    readonly property real rowFontSize: [Theme.fontSizeMedium, Theme.fontSizeLarge, Theme.fontSizeExtraLarge][rowSize]
 +
 +    property var apps: []              // every app, sorted by name
 +    property var shown: []             // the apps that match the search
@@ -195,7 +203,6 @@
 +        focus: true
 +        model: root.shown.length
 +        currentIndex: -1
-+        keyNavigationEnabled: true
 +
 +        header: Item {
 +            width: listView.width
@@ -207,6 +214,8 @@
 +                y: Lipstick.compositor.homeLayer.statusBar.height
 +                width: parent.width
 +                placeholderText: "Search apps"
++                font.pixelSize: root.rowSize > 0 ? Theme.fontSizeLarge : Theme.fontSizeMedium
++                font.bold: settings.boldText
 +                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
 +                onTextChanged: root.filter()
 +                EnterKey.iconSource: "image://theme/icon-m-enter-accept"
@@ -222,7 +231,7 @@
 +
 +            readonly property var app: root.shown[index]
 +
-+            contentHeight: Theme.itemSizeMedium
++            contentHeight: Math.max(root.rowHeight, title.implicitHeight + 2 * Theme.paddingMedium)
 +            highlighted: down || (listView.activeFocus && ListView.isCurrentItem)
 +            onClicked: root.launch(app)
 +
@@ -239,12 +248,13 @@
 +                id: icon
 +                x: Theme.horizontalPageMargin
 +                anchors.verticalCenter: parent.verticalCenter
-+                size: Theme.iconSizeMedium
++                size: root.rowIconSize
 +                icon: row.app ? row.app.iconId : ""
 +                pressed: row.highlighted
 +            }
 +
 +            Label {
++                id: title
 +                anchors {
 +                    left: icon.right
 +                    leftMargin: Theme.paddingLarge
@@ -256,19 +266,22 @@
 +                textFormat: Text.StyledText
 +                truncationMode: TruncationMode.Fade
 +                color: row.highlighted ? Theme.highlightColor : Theme.primaryColor
++                font.pixelSize: root.rowFontSize
++                font.bold: settings.boldText
 +            }
 +        }
 +
 +        footer: BackgroundItem {
 +            width: listView.width
-+            height: Theme.itemSizeSmall
++            height: root.rowSize > 0 ? Theme.itemSizeLarge : Theme.itemSizeSmall
 +            onClicked: root.showGrid()
 +
 +            Label {
 +                anchors.centerIn: parent
 +                text: "Show all apps as a grid"
 +                color: parent.highlighted ? Theme.highlightColor : Theme.secondaryColor
-+                font.pixelSize: Theme.fontSizeSmall
++                font.pixelSize: root.rowSize > 0 ? Theme.fontSizeMedium : Theme.fontSizeSmall
++                font.bold: settings.boldText
 +            }
 +        }
 +

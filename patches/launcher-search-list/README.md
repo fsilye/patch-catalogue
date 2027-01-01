@@ -13,6 +13,15 @@ a grid" at the end of the list opens the normal grid.
   The Patch adds `SearchListHomeView.qml` and makes it the default of that
   key. If the file does not load, or the Patch is off, Sailfish OS shows the
   grid. Works together with Launcher Combined.
-- **Settings** (dconf, `/desktop/lipstick-jolla-home-qt5/searchList`):
-  `clearAfterLaunch`, `focusSearch`, `showPinned`, `maxPinned`, `pinned`.
-  A settings page in Patches is planned.
+- **Settings** (in Patches, or dconf `/desktop/lipstick-jolla-home-qt5/searchList`):
+  - `rowSize`: 0 normal, 1 large, 2 extra large rows, icons and text;
+  - `boldText`: app names, search field and last row in bold;
+  - `focusSearch`, `clearAfterLaunch`, `showPinned`, `maxPinned`, `pinned`.
+
+## Changes
+
+- **0.2.0:** large and extra large rows, bold text, a settings page in
+  Patches. Fixes 0.1.0, which did not load on the phone: it used
+  `keyNavigationEnabled`, which Qt 5.6 on Sailfish OS does not have, so the
+  grid was shown instead.
+- **0.1.0:** first version.
