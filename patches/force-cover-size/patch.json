@@ -1,6 +1,6 @@
 {
   "name": "Force Cover size",
-  "description": "Choose large, small or automatic cover size in the app switcher, and keep the status bar on top. Settings: Settings > Look and feel > Application switcher. Ported to Sailfish OS 5.3 for Patch Catalogue.",
+  "description": "Choose large, small or automatic cover size in the app switcher, and keep the status bar on top. Settings page in Patches with a preview, or Settings > Look and feel > Application switcher. Ported to Sailfish OS 5.3 for Patch Catalogue.",
   "category": "homescreen",
   "infos": {
     "maintainer": "Frank Paul Silye (port)"
@@ -33,10 +33,11 @@
   ],
   "catalogue": {
     "id": "force-cover-size",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "licence": "GPL-2.0-or-later",
     "authors": [
-      "Eugenio Paolantonio (g7)"
+      "Eugenio Paolantonio (g7)",
+      "Frank Paul Silye (port, settings page in Patches)"
     ],
     "upstream": "https://github.com/g7/sailfishos-patch-force-largecovers"
   }
