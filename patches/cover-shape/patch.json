@@ -1,0 +1,39 @@
+{
+  "name": "Cover shape (experiment)",
+  "description": "Experiment: app covers in another shape. Square (twice as many per screen), Wide (one across the screen) or One big (the first cover as a big square, the others tall below). Apps draw their covers in the new shape. Covers made for the tall shape can be cut off. Turn off Force Cover size first. Written for Patch Catalogue.",
+  "category": "homescreen",
+  "infos": {
+    "maintainer": "Frank Paul Silye"
+  },
+  "compatible": [
+    "5.3.0.15"
+  ],
+  "compatibleRange": ">=5.3 <5.4",
+  "targets": [
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/switcher/Switcher.qml",
+      "sha256": "7a9c4355f091fe48dea9a9bfb169f72711d81527c166cffa59d70a82ff11bda1"
+    },
+    {
+      "file": "/usr/lib64/qt5/qml/Sailfish/Lipstick/SwitcherGrid.qml",
+      "sha256": "ef622ee779749c95687a82147b21690706ffd8dd441e625a8d2295ed3aa30811"
+    },
+    {
+      "file": "/usr/lib64/qt5/qml/Sailfish/Silica/CoverBackground.qml",
+      "sha256": "c782efcc14361b180b55fcc799cb5781ec0b43d4d8e9d32abf30391631d334e2"
+    },
+    {
+      "file": "/usr/lib64/qt5/qml/Sailfish/Silica/private/CoverWindow.qml",
+      "sha256": "c363e9c2238144cfbadd2dd61b8cac7c9c82af28ef2e46117f345b5bd891e62c"
+    }
+  ],
+  "catalogue": {
+    "id": "cover-shape",
+    "version": "0.1.0",
+    "licence": "BSD-3-Clause",
+    "authors": [
+      "Frank Paul Silye"
+    ],
+    "upstream": null
+  }
+}

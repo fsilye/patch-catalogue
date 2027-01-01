@@ -13,6 +13,7 @@ Patchmanager Web Catalog on OpenRepos.
 | [Solid Home Backgrounds](patches/solid-home-backgrounds) | 0.1.0 | GPL-3.0-or-later | written for this catalogue |
 | [Easy Keys](patches/easy-keys) | 0.1.0 | GPL-3.0-or-later | written for this catalogue |
 | [Colour Filter (experiment)](patches/colour-filter) | 0.1.0 | GPL-3.0-or-later | written for this catalogue |
+| [Cover shape (experiment)](patches/cover-shape) | 0.1.0 | BSD-3-Clause | written for this catalogue; not together with Force Cover size |
 
 Each Patch keeps the licence it has upstream: see the LICENSE and README in
 its folder. The tools and documents of this repository are BSD-3-Clause.

@@ -1,0 +1,196 @@
+--- a/usr/lib/qt5/qml/Sailfish/Lipstick/SwitcherGrid.qml
++++ b/usr/lib/qt5/qml/Sailfish/Lipstick/SwitcherGrid.qml
+@@ -1,9 +1,14 @@
+ import QtQuick 2.6
+ import Sailfish.Silica 1.0
+ 
+-Grid {
++// Cover shape (Patch Catalogue): a Flow, so one cover can be wider than the others.
++// With covers of one size it places them as the Grid did, row by row.
++Flow {
+     id: grid
+ 
++    property int columns: 1
++    property real rowSpacing  // Flow has one spacing; kept for the tablet sums below
++
+     property real statusBarHeight: Theme.paddingMedium + Theme.paddingSmall + Theme.iconSizeExtraSmall
+     readonly property real minimumHeight: _pageHeight - statusBarHeight - ((_largeScreen ? 5 : 3) * Theme.paddingLarge)
+     readonly property real maximumWidth: parent.width - 2*Theme.paddingLarge
+--- a/usr/lib/qt5/qml/Sailfish/Silica/CoverBackground.qml
++++ b/usr/lib/qt5/qml/Sailfish/Silica/CoverBackground.qml
+@@ -35,8 +35,15 @@
+ import Sailfish.Silica 1.0
+ 
+ Cover {
++    // Cover shape (Patch Catalogue): fill the cover window in whatever shape it has.
++    // In the big square the cover is laid out at half size and drawn twice as large,
++    // so its text and icons grow with it.
++    readonly property real _coverZoom: parent
++                                       && parent.width > 1.5 * Theme.coverSizeLarge.width
++                                       && parent.height > 1.5 * Theme.coverSizeLarge.width ? 2 : 1
+     anchors.centerIn: parent
+-    width: Theme.coverSizeLarge.width
+-    height: Theme.coverSizeLarge.height
++    width: parent ? parent.width / _coverZoom : Theme.coverSizeLarge.width
++    height: parent ? parent.height / _coverZoom : Theme.coverSizeLarge.height
++    scale: _coverZoom
+     transparent: true
+ }
+--- a/usr/lib/qt5/qml/Sailfish/Silica/private/CoverWindow.qml
++++ b/usr/lib/qt5/qml/Sailfish/Silica/private/CoverWindow.qml
+@@ -3,15 +3,36 @@
+ import Sailfish.Silica 1.0
+ import Sailfish.Silica.private 1.0 as Private
+ import Nemo.Thumbnailer 1.0
++import Nemo.Configuration 1.0
+ 
+ Private.CoverWindow {
+     id: coverWindow
+ 
+     title: "_CoverWindow"
+-    width: (window._transpose && !Private.Config.wayland) ? Theme.coverSizeLarge.height : Theme.coverSizeLarge.width
+-    height: (window._transpose && !Private.Config.wayland) ? Theme.coverSizeLarge.width : Theme.coverSizeLarge.height
+ 
+-    Thumbnail.maxCost: Theme.coverSizeLarge.width * Theme.coverSizeLarge.height * 3
++    // Cover shape (Patch Catalogue): the same sizes as the app switcher.
++    // "big" starts standard; the switcher asks the first cover for the big square.
++    ConfigurationValue {
++        id: coverShapeConfig
++        key: "/desktop/lipstick-jolla-home-qt5/coverShape/shape"
++        defaultValue: "standard"
++    }
++    readonly property size _shapeSize: {
++        var large = Theme.coverSizeLarge
++        var shape = coverShapeConfig.value
++        if (shape === "square")
++            return Qt.size(large.width, large.width)
++        if (shape === "wide")
++            return Qt.size(2 * large.width + Theme.paddingLarge, large.width)
++        return large
++    }
++
++    width: (window._transpose && !Private.Config.wayland) ? _shapeSize.height : _shapeSize.width
++    height: (window._transpose && !Private.Config.wayland) ? _shapeSize.width : _shapeSize.height
++
++    // room for the big square (twice as wide, twice as high as a standard cover is wide)
++    Thumbnail.maxCost: Math.max(Theme.coverSizeLarge.width * Theme.coverSizeLarge.height,
++                                Math.pow(2 * Theme.coverSizeLarge.width + Theme.paddingLarge, 2)) * 3
+ 
+     mainWindow: window
+ 
+@@ -20,4 +41,7 @@
+         contentItem.height = coverWindow.height
+         window._setCover(coverWindow)
+     }
++    // follow the size the switcher asks for (a new shape, or the big square)
++    onWidthChanged: contentItem.width = coverWindow.width
++    onHeightChanged: contentItem.height = coverWindow.height
+ }
+--- a/usr/share/lipstick-jolla-home-qt5/switcher/Switcher.qml
++++ b/usr/share/lipstick-jolla-home-qt5/switcher/Switcher.qml
+@@ -12,6 +12,7 @@
+ import Sailfish.Silica.private 1.0
+ import Sailfish.Policy 1.0
+ import Sailfish.Lipstick 1.0
++import Nemo.Configuration 1.0
+ import "../compositor"
+ import "../main"
+ 
+@@ -31,6 +32,28 @@
+ 
+     property alias model: switcherModel
+ 
++    // Cover shape (Patch Catalogue): standard, square, wide or big (the first cover
++    // as a square across the screen, the others standard). The same sizes are in
++    // Silica's CoverWindow.qml, so the apps draw their covers in this shape.
++    ConfigurationValue {
++        id: coverShapeConfig
++        key: "/desktop/lipstick-jolla-home-qt5/coverShape/shape"
++        defaultValue: "standard"
++        onValueChanged: switcherGrid.updateColumns()
++    }
++    // anything unknown or unset is the stock look
++    readonly property string coverShape: ["standard", "square", "wide", "big"].indexOf(coverShapeConfig.value) >= 0 ? coverShapeConfig.value : "standard"
++    readonly property size bigCoverSize: Qt.size(2 * Theme.coverSizeLarge.width + Theme.paddingLarge,
++                                                 2 * Theme.coverSizeLarge.width + Theme.paddingLarge)
++    function shapeCoverSize() {
++        var large = Theme.coverSizeLarge
++        if (coverShape === "square")
++            return Qt.size(large.width, large.width)
++        if (coverShape === "wide")
++            return Qt.size(2 * large.width + Theme.paddingLarge, large.width)
++        return large
++    }
++
+     property int secondLastAppIndex
+ 
+     // The cover the keys act on. The switcher holds the focus, not the covers.
+@@ -512,6 +535,17 @@
+ 
+             readonly property bool allowSmallCovers: !largeScreen
+             readonly property int largeItemCount: largeColumns * largeRows
++            property string coverShapeShown: "standard"
++            Component.onCompleted: doUpdateColumns()
++
++            function applyCoverShape() {
++                coverShapeShown = switcherRoot.coverShape
++                if (switcherRoot.coverShape === "standard") {
++                    coverSize = columns == largeColumns ? Theme.coverSizeLarge : Theme.coverSizeSmall
++                } else {
++                    coverSize = switcherRoot.shapeCoverSize()
++                }
++            }
+             property QtObject ngfEffect
+ 
+             columns: largeColumns
+@@ -530,14 +564,17 @@
+ 
+             function doUpdateColumns() {
+                 var cols = switcherGrid.largeColumns
+-                if (switcherGrid.allowSmallCovers && switcherModel.itemCount > switcherGrid.largeItemCount)
++                if (switcherRoot.coverShape === "wide")
++                    cols = 1
++                else if (switcherRoot.coverShape === "standard"
++                         && switcherGrid.allowSmallCovers && switcherModel.itemCount > switcherGrid.largeItemCount)
+                     cols = switcherGrid.smallColumns
+-                if (cols !== switcherGrid.columns) {
++                var shapeChanged = switcherGrid.coverShapeShown !== switcherRoot.coverShape
++                if (cols !== switcherGrid.columns || shapeChanged) {
+                     scrollAnimation.stop()
+                     if (desktop.orientationTransitionRunning || !switcherRoot.visible) {
+                         switcherGrid.columns = cols
+-                        switcherGrid.coverSize = switcherGrid.columns == switcherGrid.largeColumns
+-                                ? Theme.coverSizeLarge : Theme.coverSizeSmall
++                        switcherGrid.applyCoverShape()
+                     } else {
+                         columnChangeAnimation.restart()
+                     }
+@@ -563,11 +600,13 @@
+                 ScriptAction {
+                     script: {
+                         var cols = switcherGrid.largeColumns
+-                        if (switcherGrid.allowSmallCovers && switcherModel.itemCount > switcherGrid.largeItemCount)
++                        if (switcherRoot.coverShape === "wide")
++                            cols = 1
++                        else if (switcherRoot.coverShape === "standard"
++                                 && switcherGrid.allowSmallCovers && switcherModel.itemCount > switcherGrid.largeItemCount)
+                             cols = switcherGrid.smallColumns
+                         switcherGrid.columns = cols
+-                        switcherGrid.coverSize = switcherGrid.columns == switcherGrid.largeColumns
+-                                ? Theme.coverSizeLarge : Theme.coverSizeSmall
++                        switcherGrid.applyCoverShape()
+                         switcherRoot.contentY = 0
+                     }
+                 }
+@@ -623,8 +662,9 @@
+                     id: switcherDelegate
+ 
+                     manager: gridManager
+-                    width: switcherGrid.coverSize.width
+-                    height: switcherGrid.coverSize.height
++                    readonly property bool bigCover: switcherRoot.coverShape === "big" && index === 0
++                    width: bigCover ? switcherRoot.bigCoverSize.width : switcherGrid.coverSize.width
++                    height: bigCover ? switcherRoot.bigCoverSize.height : switcherGrid.coverSize.height
+ 
+                     windowId: (model.window ? applicationWindowId.value : undefined) || model.window || 0
+                     onWindowIdChanged: {

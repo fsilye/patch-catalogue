@@ -68,12 +68,19 @@ def main(argv=None):
         paths.update(pmt.diff_targets(diffs[pid]))
 
     rel = pmt.Release(args.version, args.arch)
-    where = rel.find(sorted(paths))
+    # As pm_apply's mangling: on 64-bit a /usr/lib/ path in a diff may be /usr/lib64/
+    alt = {}
+    if args.arch in ("aarch64", "x86_64"):
+        alt = {p: p.replace("/usr/lib/", "/usr/lib64/", 1) for p in paths if p.startswith("/usr/lib/")}
+    where = rel.find(sorted(set(paths) | set(alt.values())))
     files, by_rpm = {}, {}
     for p, (_, url) in where.items():
         by_rpm.setdefault(url, []).append(p)
     for url, ps in by_rpm.items():
         files.update(pmt.cpio_files(pmt.rpm_payload(rel.download(url)), set(ps)))
+    for p, a in alt.items():
+        if p not in files and a in files:
+            files[p] = files.pop(a)  # kept under the name the diffs use
 
     status = 0
     for order in (args.ids, list(reversed(args.ids))):
