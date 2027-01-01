@@ -10,6 +10,7 @@ Patchmanager Web Catalog on OpenRepos.
 | [Force Cover size](patches/force-cover-size) | 1.4.0 | GPL-2.0-or-later | g7; port to 5.3 |
 | [Launcher Search List](patches/launcher-search-list) | 0.1.0 | GPL-3.0-or-later | written for this catalogue |
 | [Custom Lockscreen](patches/custom-lockscreen) | 0.2.0 | GPL-3.0-only | staple, unchanged |
+| [Solid Home Backgrounds](patches/solid-home-backgrounds) | 0.1.0 | GPL-3.0-or-later | written for this catalogue |
 
 Each Patch keeps the licence it has upstream: see the LICENSE and README in
 its folder. The tools and documents of this repository are BSD-3-Clause.
@@ -42,7 +43,7 @@ public: there the phone tries the Patch itself before it can be turned on.
 
 ```sh
 tools/pm-test-patch -v 5.3.0.15 patches/<id>     # does it fit?
-tools/check-stack -v 5.3.0.15 launcher-combined force-cover-size launcher-search-list
+tools/check-stack -v 5.3.0.15 launcher-combined force-cover-size launcher-search-list solid-home-backgrounds
 tools/build-catalogue /tmp/site                  # what will be published
 ```
 

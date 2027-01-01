@@ -1,0 +1,31 @@
+{
+  "name": "Solid Home Backgrounds",
+  "description": "Takes away the see-through, blurred wallpaper behind the top menu, the app grid, dialogs, Events and the app switcher, so text is easier to read. Settings in Patches: what to change and how solid. Written for Patch Catalogue.",
+  "category": "homescreen",
+  "infos": {
+    "maintainer": "Frank Paul Silye"
+  },
+  "compatible": [
+    "5.3.0.15"
+  ],
+  "compatibleRange": ">=5.3 <5.4",
+  "targets": [
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/backgrounds/BlurredBackground.qml",
+      "sha256": "64023043f245e403108735db961a1858b445f732975a934a9cfcf5da2354bc90"
+    },
+    {
+      "file": "/usr/share/lipstick-jolla-home-qt5/backgrounds/HomeBackground.qml",
+      "sha256": "ab10b0624d8dc35f2e20583b0c3c5535965888194025e8be5952816c271a044a"
+    }
+  ],
+  "catalogue": {
+    "id": "solid-home-backgrounds",
+    "version": "0.1.0",
+    "licence": "GPL-3.0-or-later",
+    "authors": [
+      "Frank Paul Silye"
+    ],
+    "upstream": null
+  }
+}

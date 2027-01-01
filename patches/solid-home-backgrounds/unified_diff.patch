@@ -1,0 +1,73 @@
+--- a/usr/share/lipstick-jolla-home-qt5/backgrounds/BlurredBackground.qml
++++ b/usr/share/lipstick-jolla-home-qt5/backgrounds/BlurredBackground.qml
+@@ -1,6 +1,7 @@
+ import QtQuick 2.6
+ import Sailfish.Silica 1.0
+ import Sailfish.Silica.Background 1.0
++import Nemo.Configuration 1.0
+ import org.nemomobile.lipstick 0.1
+ import "materials" as M
+ 
+@@ -12,5 +13,22 @@
+     sourceItem: Lipstick.compositor.blurSource
+                 || Lipstick.compositor.wallpaper.applicationWallpaperItem
+     material: M.BlurMaterial
+-}
+ 
++    // Solid Home Backgrounds patch: a layer of the same colour, without
++    // transparency, over the blurred wallpaper.
++    Rectangle {
++        anchors.fill: parent
++        radius: background.radius
++        visible: solidBackgroundsSettings.menus && opacity > 0
++        color: Qt.rgba(background.color.r, background.color.g, background.color.b, 1.0)
++        opacity: Math.max(0, Math.min(1, solidBackgroundsSettings.strength))
++    }
++
++    ConfigurationGroup {
++        id: solidBackgroundsSettings
++
++        path: "/desktop/lipstick-jolla-home-qt5/solidBackgrounds"
++        property bool menus: true
++        property real strength: 1.0
++    }
++}
+--- a/usr/share/lipstick-jolla-home-qt5/backgrounds/HomeBackground.qml
++++ b/usr/share/lipstick-jolla-home-qt5/backgrounds/HomeBackground.qml
+@@ -11,6 +11,8 @@
+ import "materials" as M
+ 
+ DimmedBackgroundLoader {
++    id: solidHomeBackground
++
+     // Set while a home view is shown in place of the application grid: it dims the
+     // sharp home wallpaper rather than the blurred application wallpaper.
+     property bool sharpWallpaper
+@@ -29,6 +31,27 @@
+                : ambienceDimColor
+     } }
+ 
++    // Solid Home Backgrounds patch: while the home screen is dimmed (Events,
++    // the app switcher), cover the wallpaper with a colour of the ambience.
++    Rectangle {
++        z: 1
++        anchors.fill: parent
++        visible: solidBackgroundsSettings.home && opacity > 0
++        color: Theme.colorScheme === Theme.DarkOnLight
++               ? Theme.lightPrimaryColor
++               : (appearance.value ? "black" : Theme.highlightDimmerColor)
++        opacity: Math.max(0, Math.min(1, solidBackgroundsSettings.strength))
++                 * Math.min(1, solidHomeBackground.percentageDimmed / Theme.opacityHigh)
++    }
++
++    ConfigurationGroup {
++        id: solidBackgroundsSettings
++
++        path: "/desktop/lipstick-jolla-home-qt5/solidBackgrounds"
++        property bool home: true
++        property real strength: 1.0
++    }
++
+     ConfigurationValue {
+         id: appearance
+ 
