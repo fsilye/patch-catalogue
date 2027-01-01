@@ -1,0 +1,135 @@
+--- a/usr/share/maliit/plugins/com/jolla/CharacterKey.qml
++++ b/usr/share/maliit/plugins/com/jolla/CharacterKey.qml
+@@ -65,10 +65,22 @@
+         horizontalAlignment: Text.AlignHCenter
+         verticalAlignment: Text.AlignVCenter
+         font.family: Theme.fontFamily
+-        font.pixelSize: Theme.fontSizeLarge
++        font.pixelSize: geometry.letterSize
++        font.bold: geometry.easyKeys.boldLetters
++        fontSizeMode: geometry.easyKeySize > 0 ? Text.HorizontalFit : Text.FixedSize
+         text: aCharKey.keyText
+     }
+ 
++    // Easy Keys patch: a visible key cap in high contrast mode
++    Rectangle {
++        anchors { fill: parent; margins: Theme.paddingSmall }
++        z: -2
++        radius: geometry.keyRadius
++        visible: geometry.easyKeys.highContrast
++        color: aCharKey.palette.primaryColor
++        opacity: 0.22
++    }
++
+     KeySeparator {
+         visible: (separator === SeparatorState.AutomaticSeparator && implicitSeparator)
+                  || separator === SeparatorState.VisibleSeparator
+--- a/usr/share/maliit/plugins/com/jolla/FunctionKey.qml
++++ b/usr/share/maliit/plugins/com/jolla/FunctionKey.qml
+@@ -52,7 +52,7 @@
+         id: backgroundItem
+ 
+         color: parent.pressed ? aFunctKey.palette.highlightBackgroundColor : aFunctKey.palette.primaryColor
+-        opacity: parent.pressed ? 0.6 : 0.17
++        opacity: parent.pressed ? 0.6 : (geometry.easyKeys.highContrast ? 0.4 : 0.17)
+         radius: geometry.keyRadius
+         anchors { fill: parent; margins: Theme.paddingMedium }
+     }
+@@ -73,7 +73,8 @@
+         fontSizeMode: Text.HorizontalFit
+         horizontalAlignment: Text.AlignHCenter
+         verticalAlignment: Text.AlignVCenter
+-        font.pixelSize: Theme.fontSizeSmall
++        font.pixelSize: geometry.easyKeySize > 0 ? Theme.fontSizeMedium : Theme.fontSizeSmall
++        font.bold: geometry.easyKeys.boldLetters
+         font.family: Theme.fontFamily
+         text: parent.caption
+     }
+--- a/usr/share/maliit/plugins/com/jolla/KeySeparator.qml
++++ b/usr/share/maliit/plugins/com/jolla/KeySeparator.qml
+@@ -7,4 +7,6 @@
+     width: geometry.scaleRatio >= 2 ? 2 : 1
+     height: parent.height
+     fillMode: Image.TileHorizontally
++    // Easy Keys patch: key caps replace the separators in high contrast mode
++    opacity: geometry.easyKeys.highContrast ? 0 : 1
+ }
+--- a/usr/share/maliit/plugins/com/jolla/KeyboardBase.qml
++++ b/usr/share/maliit/plugins/com/jolla/KeyboardBase.qml
+@@ -161,6 +161,14 @@
+             transformItem: keyboard
+         }
+ 
++        // Easy Keys patch: a solid background in high contrast mode
++        Rectangle {
++            width: layoutDelegate.width
++            height: layoutDelegate.height
++            visible: geometry.easyKeys.highContrast
++            color: canvas.palette.colorScheme === Theme.LightOnDark ? "black" : "white"
++        }
++
+         Loader {
+             id: layoutLoader
+ 
+--- a/usr/share/maliit/plugins/com/jolla/KeyboardGeometry.qml
++++ b/usr/share/maliit/plugins/com/jolla/KeyboardGeometry.qml
+@@ -3,8 +3,23 @@
+ 
+ import QtQuick 2.0
+ import Sailfish.Silica 1.0
++import Nemo.Configuration 1.0
+ 
+ QtObject {
++    // Easy Keys patch: larger keys, larger or bold letters, high contrast.
++    // Settings in Patches; dconf /sailfish/text_input/easy_keys
++    property ConfigurationGroup easyKeys: ConfigurationGroup {
++        path: "/sailfish/text_input/easy_keys"
++        property int keySize: 1          // 0 normal, 1 large, 2 extra large
++        property bool boldLetters: true
++        property bool highContrast: true
++    }
++    readonly property int easyKeySize: Math.max(0, Math.min(2, easyKeys.keySize))
++    readonly property real easyKeyScale: [1.0, 1.15, 1.3][easyKeySize]
++    readonly property real easyKeyScaleLandscape: [1.0, 1.08, 1.15][easyKeySize]
++    readonly property real letterSize: [Theme.fontSizeLarge, Theme.fontSizeExtraLarge,
++                                        Theme.fontSizeExtraLarge * 1.2][easyKeySize]
++
+     // FIXME: need different scale ratio for landscape in case aspect ratio changes, now assuming 16:9
+     property bool isLargeScreen: screen.sizeCategory > Screen.Medium
+     property real scaleRatio: isLargeScreen ? screen.width / 580 : screen.width / 480
+@@ -29,8 +44,8 @@
+     }
+     property int keyboardWidthPortrait: screen.width
+ 
+-    property int keyHeightLandscape: isLargeScreen ? keyHeightPortrait : 58*verticalScale
+-    property int keyHeightPortrait: 80*verticalScale
++    property int keyHeightLandscape: isLargeScreen ? keyHeightPortrait : 58*verticalScale*easyKeyScaleLandscape
++    property int keyHeightPortrait: 80*verticalScale*easyKeyScale
+     property int keyRadius: 4*scaleRatio
+ 
+     property int functionKeyWidthLandscape: 145*scaleRatio
+@@ -52,7 +67,7 @@
+     property int popperHeight: isLargeScreen ? 99*scaleRatio : 120*scaleRatio
+     property int popperWidth: isLargeScreen ? 66*scaleRatio : 80*scaleRatio
+     property int popperRadius: 10*scaleRatio
+-    property int popperFontSize: 56*scaleRatio
++    property int popperFontSize: 56*scaleRatio*easyKeyScale
+     property int popperMargin: 2
+ 
+     property int clearPasteMargin: 50*scaleRatio
+--- a/usr/share/maliit/plugins/com/jolla/KeyboardLayout.qml
++++ b/usr/share/maliit/plugins/com/jolla/KeyboardLayout.qml
+@@ -81,6 +81,13 @@
+         onSplitEnabledChanged: updateSizes()
+     }
+ 
++    // Easy Keys patch: a new key size takes effect at once
++    Connections {
++        target: geometry
++        onKeyHeightPortraitChanged: updateSizes()
++        onKeyHeightLandscapeChanged: updateSizes()
++    }
++
+     Binding on portraitMode {
+         when: MInputMethodQuick.active
+         value: keyboard.portraitMode

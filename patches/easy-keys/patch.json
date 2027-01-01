@@ -1,0 +1,47 @@
+{
+  "name": "Easy Keys",
+  "description": "Larger keys and letters, bold letters and high contrast for the Sailfish OS keyboard, for people who see poorly. Settings in Patches. Written for Patch Catalogue.",
+  "category": "keyboard",
+  "infos": {
+    "maintainer": "Frank Paul Silye"
+  },
+  "compatible": [
+    "5.3.0.15"
+  ],
+  "compatibleRange": ">=5.3 <5.4",
+  "targets": [
+    {
+      "file": "/usr/share/maliit/plugins/com/jolla/CharacterKey.qml",
+      "sha256": "3b00ce87e75c1db4f34f9402cd4c7c76bdf818e6bd04d64dea0ced9740ca60ee"
+    },
+    {
+      "file": "/usr/share/maliit/plugins/com/jolla/FunctionKey.qml",
+      "sha256": "cc8cda9b3b355c9ee9ad8792ae3078ce2fc6e5fd0a16f17cb38d2a53eb4918b1"
+    },
+    {
+      "file": "/usr/share/maliit/plugins/com/jolla/KeySeparator.qml",
+      "sha256": "c8adc5c5e720add7d02d16f47de1714f28112fe1ba007c5b268f6a4b4fa9d28d"
+    },
+    {
+      "file": "/usr/share/maliit/plugins/com/jolla/KeyboardBase.qml",
+      "sha256": "e98f869fab63427a08acfc1e9d6575c5ddd88a356ce069ef0313f8583a519fd5"
+    },
+    {
+      "file": "/usr/share/maliit/plugins/com/jolla/KeyboardGeometry.qml",
+      "sha256": "2acbab71c5963ba2f2345aa0c456724e5ae40be16ff3aec92ea1d971dcd531e6"
+    },
+    {
+      "file": "/usr/share/maliit/plugins/com/jolla/KeyboardLayout.qml",
+      "sha256": "70c8a06dc2c29a952dad387d14745fe6eb745337ff25a44c825c979947b23072"
+    }
+  ],
+  "catalogue": {
+    "id": "easy-keys",
+    "version": "0.1.0",
+    "licence": "GPL-3.0-or-later",
+    "authors": [
+      "Frank Paul Silye"
+    ],
+    "upstream": null
+  }
+}
