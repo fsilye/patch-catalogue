@@ -2,8 +2,8 @@
 
 Choose large, small or automatic cover size in the app switcher, and keep
 the status bar on top. Settings: on the Patch's page in Patches, or in
-Settings > Look and feel > Application switcher when the package
-[patch-catalogue-settings](https://github.com/fsilye/patch-catalogue-settings)
+Settings > Look and feel > Icon and Cover > Application switcher when the package
+[Sailfish OS - Settings - Icon and Cover size](https://github.com/fsilye/sailfishos-settings-icon-and-cover-size)
 is installed (the same settings).
 
 - **Licence:** GPL-2.0-or-later (see LICENSE).
@@ -12,13 +12,13 @@ is installed (the same settings).
 - **Port to 5.3** (2026, Frank Paul Silye): the changes fitted to the
   Sailfish OS 5.3.0.15 files. The Settings entry, which the upstream RPM
   installed, was created by the diff up to 1.5.0 and is in the package
-  patch-catalogue-settings from 1.6.0.
+  sailfishos-settings-icon-and-cover-size from 1.6.0.
 
 ## Changes in Patch Catalogue
 
 - **1.6.0:** the diff no longer creates the Settings > Look and feel >
   Application switcher entry. It is now a permanent entry in the package
-  patch-catalogue-settings, which does not depend on the Sailfish OS
+  sailfishos-settings-icon-and-cover-size, which does not depend on the Sailfish OS
   version and says when this patch is missing or off. Without the package
   the settings are on the Patch's page in Patches. Older versions and the
   package together give two entries: update to 1.6.0.

@@ -2,8 +2,8 @@
 
 Changes the size of the app grid (columns, rows, icon and text size) and adds
 folder icons that show the apps inside. Settings are in Patches, on the
-Patch's page, and in Settings > Look and feel > App grid when the package
-[patch-catalogue-settings](https://github.com/fsilye/patch-catalogue-settings)
+Patch's page, and in Settings > Look and feel > Icon and Cover > App grid when the package
+[Sailfish OS - Settings - Icon and Cover size](https://github.com/fsilye/sailfishos-settings-icon-and-cover-size)
 is installed (the same settings).
 
 - **Licence:** WTFPL (see LICENSE), as in the spec of the fork this is based on.

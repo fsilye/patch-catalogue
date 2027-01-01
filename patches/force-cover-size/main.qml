@@ -21,7 +21,7 @@ import Nemo.Configuration 1.0
 Page {
     id: page
 
-    // The same settings as Settings > Look and feel > Application switcher
+    // The same settings as Settings > Look and feel > Icon and Cover > Application switcher
     ConfigurationGroup {
         id: switcherSettings
         path: "/desktop/lipstick-jolla-home-qt5/homescreenSwitcher"
@@ -226,7 +226,7 @@ Page {
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fontSizeExtraSmall
                 color: Theme.secondaryColor
-                text: "With the package patch-catalogue-settings the same settings are also in Settings > Look and feel > Application switcher."
+                text: "With the package sailfishos-settings-icon-and-cover-size the same settings are also in Settings > Look and feel > Icon and Cover > Application switcher."
             }
         }
     }
