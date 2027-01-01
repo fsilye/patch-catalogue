@@ -12,6 +12,7 @@ Patchmanager Web Catalog on OpenRepos.
 | [Custom Lockscreen](patches/custom-lockscreen) | 0.2.1 | GPL-3.0-only | staple; easy to read presets added |
 | [Solid Home Backgrounds](patches/solid-home-backgrounds) | 0.1.0 | GPL-3.0-or-later | written for this catalogue |
 | [Easy Keys](patches/easy-keys) | 0.1.0 | GPL-3.0-or-later | written for this catalogue |
+| [Colour Filter (experiment)](patches/colour-filter) | 0.1.0 | GPL-3.0-or-later | written for this catalogue |
 
 Each Patch keeps the licence it has upstream: see the LICENSE and README in
 its folder. The tools and documents of this repository are BSD-3-Clause.
@@ -44,7 +45,7 @@ public: there the phone tries the Patch itself before it can be turned on.
 
 ```sh
 tools/pm-test-patch -v 5.3.0.15 patches/<id>     # does it fit?
-tools/check-stack -v 5.3.0.15 launcher-combined force-cover-size launcher-search-list solid-home-backgrounds
+tools/check-stack -v 5.3.0.15 launcher-combined force-cover-size launcher-search-list solid-home-backgrounds colour-filter
 tools/build-catalogue /tmp/site                  # what will be published
 ```
 

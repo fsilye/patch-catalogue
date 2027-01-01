@@ -1,0 +1,93 @@
+--- a/usr/share/lipstick-jolla-home-qt5/compositor.qml
++++ b/usr/share/lipstick-jolla-home-qt5/compositor.qml
+@@ -684,6 +684,13 @@
+         }
+     }
+ 
++    // Colour Filter patch: the layers, alarms and notifications in one item,
++    // so they can be drawn through a colour filter (see colorFilter below).
++    Item {
++        id: colorFilterContent
++
++        anchors.fill: parent
++
+     LayersParent {
+         id: layersParent
+ 
+@@ -1632,6 +1639,76 @@
+         }
+     }
+ 
++    } // colorFilterContent
++
++    // Colour Filter patch: when a mode is chosen, colorFilterContent is hidden
++    // and drawn here instead, through the filter. Touch still goes to the
++    // hidden items. When off, nothing extra is rendered.
++    ConfigurationGroup {
++        id: colorFilterSettings
++
++        path: "/desktop/lipstick-jolla-home-qt5/colorFilter"
++        property int mode: 0   // 0 off, 1 invert, 2 invert keeping colours, 3 grey
++        property bool trial: false   // set while trying: off again after 15 s
++    }
++
++    // Safety for trying a filter: runs here, so it works even if the
++    // settings page is closed. Also after a restart with a trial left on.
++    Timer {
++        interval: 15000
++        running: colorFilterSource.active && colorFilterSettings.trial
++        onTriggered: {
++            colorFilterSettings.mode = 0
++            colorFilterSettings.trial = false
++        }
++    }
++
++    ShaderEffectSource {
++        id: colorFilterSource
++
++        readonly property bool active: colorFilterSettings.mode >= 1 && colorFilterSettings.mode <= 3
++
++        sourceItem: active ? colorFilterContent : null
++        hideSource: active
++        live: active
++        visible: false
++    }
++
++    ShaderEffect {
++        id: colorFilter
++
++        anchors.fill: parent
++        visible: colorFilterSource.active
++        enabled: false
++
++        property variant source: colorFilterSource
++        property real mode: colorFilterSettings.mode
++
++        fragmentShader: "
++            varying highp vec2 qt_TexCoord0;
++            uniform sampler2D source;
++            uniform lowp float qt_Opacity;
++            uniform lowp float mode;
++
++            void main() {
++                lowp vec4 c = texture2D(source, qt_TexCoord0);
++                lowp vec3 rgb = c.a > 0.0 ? c.rgb / c.a : c.rgb;
++                if (mode < 1.5) {
++                    rgb = vec3(1.0) - rgb;
++                } else if (mode < 2.5) {
++                    // Invert, then turn the hue half way round, so dark and
++                    // light swap but red stays red and blue stays blue
++                    rgb = vec3(1.0) - rgb;
++                    rgb = clamp(vec3(dot(rgb, vec3(-0.574, 1.430, 0.144)),
++                                     dot(rgb, vec3(0.426, 0.430, 0.144)),
++                                     dot(rgb, vec3(0.426, 1.430, -0.856))), 0.0, 1.0);
++                } else {
++                    rgb = vec3(dot(rgb, vec3(0.2126, 0.7152, 0.0722)));
++                }
++                gl_FragColor = vec4(rgb * c.a, c.a) * qt_Opacity;
++            }"
++    }
++
+     RotatingItem {
+         Rectangle {
+             anchors.bottom: parent.bottom

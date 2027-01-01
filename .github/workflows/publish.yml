@@ -42,10 +42,9 @@ jobs:
 
       - name: Try the home screen Patches together
         run: |
-          # Launcher Combined, Force Cover size, Launcher Search List and Solid
-          # Home Backgrounds change files of the same package: they must also
-          # fit one after the other.
-          python3 tools/check-stack -v 5.3.0.15 launcher-combined force-cover-size launcher-search-list solid-home-backgrounds
+          # The home screen Patches change files of the same package
+          # (lipstick-jolla-home-qt5): they must also fit one after the other.
+          python3 tools/check-stack -v 5.3.0.15 launcher-combined force-cover-size launcher-search-list solid-home-backgrounds colour-filter
 
       - name: Build the catalogue
         run: python3 tools/build-catalogue --results results site
