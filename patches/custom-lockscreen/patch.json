@@ -1,6 +1,6 @@
 {
   "name": "Custom Lockscreen",
-  "description": "Change the lock screen clock, date, weather and emergency text: size, opacity, colour, font and position. Unchanged from upstream 0.2.0, tested on Sailfish OS 5.3.",
+  "description": "Change the lock screen clock, date, weather and emergency text: size, opacity, colour, font and position. New in Patch Catalogue: \"Easy to read\" presets (larger text, bold clock, nothing see-through, white, black or yellow) that can be undone. Lock screen changes are upstream 0.2.0, tested on Sailfish OS 5.3.",
   "category": "homescreen",
   "infos": {
     "maintainer": "staple"
@@ -29,10 +29,11 @@
   ],
   "catalogue": {
     "id": "custom-lockscreen",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "licence": "GPL-3.0-only",
     "authors": [
-      "staple"
+      "staple",
+      "Frank Paul Silye (easy to read presets)"
     ],
     "upstream": "https://codeberg.org/staple/sfos-patch-custom-lockscreen"
   }

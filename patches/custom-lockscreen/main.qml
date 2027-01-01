@@ -1,9 +1,89 @@
+// Custom Lockscreen by staple, GPL-3.0-only.
+// Modified in 2027 by Frank Paul Silye for Patch Catalogue: "Easy to read"
+// presets, and a way back to the settings from before a preset.
 import QtQuick 2.6
 import Sailfish.Silica 1.0
 import Nemo.Configuration 1.0
 
 Page {
     id: page
+
+    // Every setting the presets change, to save and bring them back
+    readonly property var presetConfigs: [
+        overallScale, overallOpacity, overallColorMode, overallCustomColor,
+        clockVisible, clockScale, clockOpacity, clockColorMode, clockCustomColor, clockFontWeight,
+        weekdayVisible, weekdayScale, weekdayOpacity, weekdayColorMode, weekdayCustomColor,
+        dateVisible, dateScale, dateOpacity, dateColorMode, dateCustomColor,
+        weatherScale, weatherOpacity, weatherColorMode, weatherCustomColor
+    ]
+
+    // Easy to read: everything fully visible, in one strong colour, larger,
+    // and a bold clock. Only values the section pages offer themselves.
+    function applyEasyToRead(color) {
+        if (easySaved.value === "") {
+            var saved = {}
+            for (var i = 0; i < presetConfigs.length; ++i) {
+                var v = presetConfigs[i].value
+                // Colours come as colour objects, which JSON keeps as {}
+                saved[presetConfigs[i].key] = (typeof v === "object" && v !== null) ? String(v) : v
+            }
+            easySaved.value = JSON.stringify(saved)
+        }
+
+        overallScale.value = 100
+        overallOpacity.value = 100
+        overallColorMode.value = 2
+        overallCustomColor.value = color
+
+        clockVisible.value = true
+        clockScale.value = 130
+        clockOpacity.value = 100
+        clockColorMode.value = 2
+        clockCustomColor.value = color
+        clockFontWeight.value = 75
+
+        weekdayVisible.value = true
+        weekdayScale.value = 150
+        weekdayOpacity.value = 100
+        weekdayColorMode.value = 2
+        weekdayCustomColor.value = color
+
+        dateVisible.value = true
+        dateScale.value = 150
+        dateOpacity.value = 100
+        dateColorMode.value = 2
+        dateCustomColor.value = color
+
+        weatherScale.value = 130
+        weatherOpacity.value = 100
+        weatherColorMode.value = 2
+        weatherCustomColor.value = color
+    }
+
+    function undoEasyToRead() {
+        var saved
+        try {
+            saved = JSON.parse(easySaved.value)
+        } catch (e) {
+            saved = null
+        }
+        if (saved) {
+            for (var i = 0; i < presetConfigs.length; ++i) {
+                var key = presetConfigs[i].key
+                if (saved.hasOwnProperty(key)) {
+                    presetConfigs[i].value = saved[key]
+                }
+            }
+        }
+        easySaved.value = ""
+    }
+
+    ConfigurationValue {
+        id: easySaved
+        // The settings from before the first preset, as JSON; "" if none
+        key: "/apps/patchmanager/lockscreen_customization/easy/saved"
+        defaultValue: ""
+    }
 
     function resetAll() {
         overallScale.value = 100
@@ -337,7 +417,15 @@ Page {
         PullDownMenu {
             MenuItem {
                 text: qsTr("Reset All")
-                onClicked: page.resetAll()
+                onClicked: {
+                    page.resetAll()
+                    easySaved.value = ""
+                }
+            }
+            MenuItem {
+                visible: easySaved.value !== ""
+                text: qsTr("Undo easy to read")
+                onClicked: page.undoEasyToRead()
             }
         }
 
@@ -358,9 +446,41 @@ Page {
                 wrapMode: Text.Wrap
             }
 
+            SectionHeader {
+                text: qsTr("Easy to read")
+            }
+
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                text: qsTr("Larger text, a bold clock, nothing see-through, all in one strong colour. Pick the colour that stands out most on your wallpaper. Your own settings are kept: pull down and choose \"Undo easy to read\" to bring them back.")
+                color: Theme.secondaryHighlightColor
+                font.pixelSize: Theme.fontSizeExtraSmall
+                wrapMode: Text.Wrap
+            }
+
             Item {
                 width: parent.width
-                height: Theme.paddingLarge
+                height: Theme.paddingMedium
+            }
+
+            ButtonLayout {
+                Button {
+                    text: qsTr("White text")
+                    onClicked: page.applyEasyToRead("#ffffff")
+                }
+                Button {
+                    text: qsTr("Black text")
+                    onClicked: page.applyEasyToRead("#000000")
+                }
+                Button {
+                    text: qsTr("Yellow text")
+                    onClicked: page.applyEasyToRead("#ffe600")
+                }
+            }
+
+            SectionHeader {
+                text: qsTr("Sections")
             }
 
             SectionButton {
